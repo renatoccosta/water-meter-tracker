@@ -1,0 +1,33 @@
+name: water-meter-tracker
+services:
+  app:
+    container_name: ${WMT_CONTAINER:-water-meter-tracker}
+    image: "${WMT_IMAGE:?Set WMT_IMAGE to a versioned GHCR image}"
+    ports:
+      - "127.0.0.1:${WMT_PORT:-8080}:8000"
+    environment:
+      WMT_DATABASE_PATH: /data/${WMT_DB_FILE:-water.sqlite3}
+      WMT_API_TOKEN: "${WMT_API_TOKEN:-}"
+      WMT_MQTT_PREFIX: ${WMT_MQTT_PREFIX:-water_meter_tracker/}
+      WMT_WATER_STATISTIC_ID: ${WMT_WATER_STATISTIC_ID:-water_meter_tracker:water}
+      WMT_TIMEZONE: ${WMT_TIMEZONE:-UTC}
+      WMT_UNIT: "${WMT_UNIT:-}"
+      WMT_CHANNEL: "${WMT_CHANNEL:-main}"
+      WMT_SYNC_SECONDS: "${WMT_SYNC_SECONDS:-60}"
+      WMT_HA_ENABLED: "${WMT_HA_ENABLED:-false}"
+      WMT_HA_URL: "${WMT_HA_URL:-}"
+      WMT_HA_TOKEN: "${WMT_HA_TOKEN:-}"
+      WMT_MQTT_ENABLED: "${WMT_MQTT_ENABLED:-false}"
+      WMT_MQTT_HOST: "${WMT_MQTT_HOST:-}"
+      WMT_MQTT_PORT: "${WMT_MQTT_PORT:-1883}"
+      WMT_MQTT_TLS: "${WMT_MQTT_TLS:-false}"
+      WMT_MQTT_USERNAME: "${WMT_MQTT_USERNAME:-}"
+      WMT_MQTT_PASSWORD: "${WMT_MQTT_PASSWORD:-}"
+      WMT_DISCOVERY_PREFIX: "${WMT_DISCOVERY_PREFIX:-homeassistant}"
+    volumes:
+      - data:/data
+    stop_grace_period: 20s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  data:

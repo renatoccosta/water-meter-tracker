@@ -1,0 +1,141 @@
+"""Rebuild and verify external hourly statistics over the HA WebSocket API."""
+
+import asyncio
+import json
+import logging
+from datetime import datetime, timedelta
+from decimal import Decimal
+from typing import Any
+
+import simplejson
+from websockets.asyncio.client import ClientConnection, connect
+
+from ..config import Settings
+from ..domain import Hour, hourly
+from ..persistence import remember_hours
+from ..services import Tracker
+
+
+def projection(current: list[Hour], known: set[datetime]) -> list[Hour]:
+    """Neutralize obsolete hours without deleting a remote series."""
+    actual = {hour.start: hour for hour in current}
+    state = total = 0
+    result: list[Hour] = []
+    for start in sorted(known | actual.keys()):
+        if start in actual:
+            state = actual[start].state_ml
+            total = actual[start].total_ml
+        result.append(Hour(start, state, total))
+    return result
+
+
+def _snapshot(tracker: Tracker, settings: Settings) -> list[Hour]:
+    current = hourly(tracker.points(settings.unit, settings.channel))
+    target = settings.ha_url + "|" + settings.water_statistic_id
+    known = remember_hours(
+        tracker.engine, target, settings.unit, settings.channel, [h.start for h in current]
+    )
+    return projection(current, known)
+
+
+class DirectConnection(connect):
+    """Never forward an administrator token to a redirect destination."""
+
+    def process_redirect(self, exc: Exception) -> Exception:
+        return exc
+
+
+class Recorder:
+    def __init__(self, socket: ClientConnection, statistic_id: str):
+        self.socket = socket
+        self.statistic_id = statistic_id
+        self.sequence = 0
+
+    async def receive(self) -> dict[str, Any]:
+        raw = await asyncio.wait_for(self.socket.recv(), timeout=10)
+        return json.loads(raw, parse_float=Decimal)
+
+    async def call(self, command: str, **params: Any) -> Any:
+        self.sequence += 1
+        message = {"id": self.sequence, "type": command, **params}
+        await self.socket.send(simplejson.dumps(message, use_decimal=True))
+        response = await self.receive()
+        if (
+            response.get("type") != "result"
+            or response.get("id") != self.sequence
+            or not response.get("success")
+        ):
+            raise RuntimeError("recorder_request_failed")
+        return response["result"]
+
+    async def missing(self, hours: list[Hour]) -> list[Hour]:
+        data = await self.call(
+            "recorder/statistics_during_period",
+            statistic_ids=[self.statistic_id],
+            period="hour",
+            types=["state", "sum"],
+            start_time=hours[0].start.isoformat(),
+            end_time=(hours[-1].start + timedelta(hours=1)).isoformat(),
+        )
+        remote = {
+            row["start"]: (row.get("state"), row.get("sum"))
+            for row in data.get(self.statistic_id, [])
+        }
+        return [
+            h
+            for h in hours
+            if remote.get(int(h.start.timestamp()) * 1000)
+            != (Decimal(h.state_ml).scaleb(-6), Decimal(h.total_ml).scaleb(-6))
+        ]
+
+    async def sync(self, hours: list[Hour]) -> None:
+        missing = await self.missing(hours)
+        if not missing:
+            return
+        await self.call(
+            "recorder/import_statistics",
+            metadata={
+                "statistic_id": self.statistic_id,
+                "source": "water_meter_tracker",
+                "name": "Water consumption",
+                "unit_class": "volume",
+                "unit_of_measurement": "m³",
+                "has_sum": True,
+                "mean_type": 0,
+            },
+            stats=[
+                {
+                    "start": h.start.isoformat(),
+                    "state": Decimal(h.state_ml).scaleb(-6),
+                    "sum": Decimal(h.total_ml).scaleb(-6),
+                }
+                for h in missing
+            ],
+        )
+        for _ in range(5):
+            await asyncio.sleep(0.4)
+            if not await self.missing(hours):
+                return
+        raise RuntimeError("statistics_verification_failed")
+
+
+async def synchronize(tracker: Tracker, settings: Settings) -> None:
+    hours = await asyncio.to_thread(_snapshot, tracker, settings)
+    if not hours:
+        return
+    # websockets debug frames include the authentication message.
+    logger = logging.getLogger(__name__ + ".transport")
+    logger.setLevel(logging.WARNING)
+    async with DirectConnection(
+        settings.ha_url, proxy=None, open_timeout=8, close_timeout=2, logger=logger
+    ) as socket:
+        recorder = Recorder(socket, settings.water_statistic_id)
+        if (await recorder.receive()).get("type") != "auth_required":
+            raise RuntimeError("unexpected_handshake")
+        await socket.send(
+            json.dumps({"type": "auth", "access_token": settings.ha_token.get_secret_value()})
+        )
+        if (await recorder.receive()).get("type") != "auth_ok":
+            raise PermissionError("authentication_failed")
+        for index in range(0, len(hours), 168):
+            await recorder.sync(hours[index : index + 168])

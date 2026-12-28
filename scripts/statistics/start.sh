@@ -1,0 +1,39 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+package=""
+if [ "${1:-}" = manual ]; then
+    package=$(cat ../../examples/home-assistant/water_meter.yaml)
+fi
+docker run --rm -d --network "${2:-none}" --user 10001:10001 --cap-drop ALL \
+  --security-opt no-new-privileges --memory 1200m --cpus 2 \
+  --tmpfs /config:uid=10001,gid=10001,mode=0700,size=128m \
+  -e HOME=/config -w /config --entrypoint sh \
+  ghcr.io/home-assistant/home-assistant@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae \
+  -ec '
+umask 077
+cat >configuration.yaml <<CONFIG
+homeassistant:
+  time_zone: America/Sao_Paulo
+  currency: BRL
+  country: BR
+  unit_system: metric
+http:
+frontend:
+api:
+config:
+recorder:
+  auto_purge: false
+energy:
+lab:
+CONFIG
+if [ -n "$2" ]; then
+    printf "%s\n" "$2" >water_meter.yaml
+    echo "wmt_authorization: Bearer disposable-lab-only" >secrets.yaml
+    sed -i "/^homeassistant:/a\  packages:\n    water_meter: !include water_meter.yaml" configuration.yaml
+fi
+mkdir -p custom_components/lab
+echo "{\"domain\":\"lab\",\"name\":\"Disposable lab\",\"version\":\"1.0.0\",\"codeowners\":[],\"documentation\":\"https://example.org/\"}" > custom_components/lab/manifest.json
+printf "%s\\n" "$1" >custom_components/lab/__init__.py
+exec python -m homeassistant --config /config --skip-pip
+' lab "$(cat lab.py)" "$package"

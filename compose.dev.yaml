@@ -1,0 +1,35 @@
+name: water-meter-tracker-dev
+services:
+  app:
+    container_name: ${WMT_DEV_CONTAINER:-water-meter-tracker-dev}
+    build: .
+    command: ["uvicorn", "water_meter_tracker.main:app", "--app-dir", "src", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "src"]
+    ports:
+      - "127.0.0.1:${WMT_DEV_PORT:-18081}:8000"
+    environment:
+      WMT_DATABASE_PATH: /data/${WMT_DEV_DB_FILE:-water.sqlite3}
+      WMT_API_TOKEN: "${WMT_DEV_API_TOKEN:-}"
+      WMT_MQTT_PREFIX: ${WMT_DEV_MQTT_PREFIX:-water_meter_tracker/dev/}
+      WMT_WATER_STATISTIC_ID: ${WMT_DEV_WATER_STATISTIC_ID:-water_meter_tracker:dev_water}
+      WMT_TIMEZONE: ${WMT_DEV_TIMEZONE:-UTC}
+      WMT_UNIT: "${WMT_DEV_UNIT:-}"
+      WMT_CHANNEL: "${WMT_DEV_CHANNEL:-main}"
+      WMT_SYNC_SECONDS: "${WMT_DEV_SYNC_SECONDS:-60}"
+      WMT_HA_ENABLED: "${WMT_DEV_HA_ENABLED:-false}"
+      WMT_HA_URL: "${WMT_DEV_HA_URL:-}"
+      WMT_HA_TOKEN: "${WMT_DEV_HA_TOKEN:-}"
+      WMT_MQTT_ENABLED: "${WMT_DEV_MQTT_ENABLED:-false}"
+      WMT_MQTT_HOST: "${WMT_DEV_MQTT_HOST:-}"
+      WMT_MQTT_PORT: "${WMT_DEV_MQTT_PORT:-1883}"
+      WMT_MQTT_TLS: "${WMT_DEV_MQTT_TLS:-false}"
+      WMT_MQTT_USERNAME: "${WMT_DEV_MQTT_USERNAME:-}"
+      WMT_MQTT_PASSWORD: "${WMT_DEV_MQTT_PASSWORD:-}"
+      WMT_DISCOVERY_PREFIX: "${WMT_DEV_DISCOVERY_PREFIX:-homeassistant}"
+    volumes:
+      - dev_data:/data
+      - ./src:/app/src:ro
+    stop_grace_period: 20s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  dev_data:

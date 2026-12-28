@@ -1,0 +1,17 @@
+**
+!pyproject.toml
+!uv.lock
+!src/
+!src/water_meter_tracker/
+!src/water_meter_tracker/*.py
+!tests/
+!tests/integration/
+!tests/integration/*.py
+!src/water_meter_tracker/migrations/
+!src/water_meter_tracker/migrations/*.py
+!src/water_meter_tracker/migrations/versions/
+!src/water_meter_tracker/migrations/versions/*.py
+!tests/unit/
+!tests/unit/*.py
+!src/water_meter_tracker/integrations/
+!src/water_meter_tracker/integrations/*.py

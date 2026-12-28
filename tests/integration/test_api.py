@@ -1,0 +1,105 @@
+import asyncio
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from pydantic import SecretStr
+
+from water_meter_tracker.domain import Reading, Source
+from water_meter_tracker.main import app, lifespan
+from water_meter_tracker.services import Tracker
+
+METERS = "/api/v1/meters"
+READINGS = METERS + "/1/readings"
+INSTALL = {"unit": "sample", "serial": "one", "installed": "2024-01-01T00:00:00Z"}
+BASE = {"measured": "2024-12-27T10:00:00-03:00", "volume": "74.224"}
+
+
+@asynccontextmanager
+async def client(path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[AsyncClient]:
+    settings = app.state.settings
+    monkeypatch.setattr(settings, "database_path", str(path / "api.sqlite3"))
+    monkeypatch.setattr(settings, "api_token", SecretStr("synthetic"))
+    monkeypatch.setattr(settings, "ha_enabled", False)
+    monkeypatch.setattr(settings, "mqtt_enabled", False)
+    async with (
+        lifespan(app),
+        AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers={"Authorization": "Bearer synthetic"},
+        ) as http,
+    ):
+        yield http
+
+
+def test_manual_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def exercise() -> None:
+        async with client(tmp_path, monkeypatch) as http:
+            meter = (await http.post(METERS, json=INSTALL)).json()
+            assert meter["id"] == 1
+            assert (await http.get(METERS, params={"unit": "sample"})).json() == [meter]
+            first = await http.post(READINGS, json=BASE)
+            assert first.status_code == 201 and first.json()["measured"] == "2024-12-27T13:00:00Z"
+            retry = await http.post(READINGS, json=BASE)
+            assert retry.status_code == 200 and retry.json() == first.json()
+            await http.post(READINGS, json={"measured": "2025-01-05T10:00:00Z", "volume": "76.800"})
+            middle = {"measured": "2024-12-30T10:00:00Z", "volume": "75.000"}
+            await http.post(READINGS, json=middle)
+            rows = (await http.get(READINGS)).json()
+            assert [row["revision_id"] for row in rows] == [1, 3, 2]
+            assert rows[1]["volume"] == "75.000"
+            assert (
+                await http.put(READINGS + "/3", json={**middle, "volume": "77"})
+            ).status_code == 409
+            correction = {**middle, "volume": "75.001"}
+            updated = await http.put(READINGS + "/3", json=correction)
+            assert updated.json()["revision_id"] == 4
+            assert (await http.put(READINGS + "/3", json=correction)).json() == updated.json()
+            assert (await http.delete(READINGS + "/3")).status_code == 409
+            deleted = await http.delete(READINGS + "/4")
+            assert deleted.json()["deleted"]
+            assert (await http.delete(READINGS + "/4")).json() == deleted.json()
+            assert (await http.post(READINGS, json=middle)).json() == deleted.json()
+            assert len((await http.get(READINGS)).json()) == 2
+            assert len((await http.get(READINGS + "?history=true")).json()) == 5
+
+    asyncio.run(exercise())
+
+
+def test_manual_boundaries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def exercise() -> None:
+        async with client(tmp_path, monkeypatch) as http:
+            assert (await http.post(READINGS, json=BASE)).status_code == 404
+            await http.post(METERS, json=INSTALL)
+            for invalid in (
+                {"volume": 1.2},
+                {"volume": "-1"},
+                {"volume": "1.0000001"},
+                {"measured": "2024-01-01T00:00:00"},
+                {"measured": "2999-01-01T00:00:00Z"},
+                {"source": "DEVICE"},
+                {"reset": True},
+            ):
+                assert (await http.post(READINGS, json={**BASE, **invalid})).status_code == 422
+            tracker: Tracker = app.state.tracker
+            tracker.submit(
+                Reading(1, datetime(2024, 1, 2, tzinfo=UTC), Decimal("1"), Source.DEVICE)
+            )
+            assert (await http.delete(READINGS + "/1")).status_code == 409
+            assert (await http.put(READINGS + "/1", json=BASE)).status_code == 409
+            assert (await http.delete(METERS + "/2/readings/1")).status_code == 404
+            http.headers.clear()
+            assert (await http.get(READINGS)).status_code == 401
+            assert (
+                await http.post(READINGS, json=BASE, headers={"Authorization": "Bearer bad"})
+            ).status_code == 401
+            monkeypatch.setattr(app.state.settings, "api_token", SecretStr(""))
+            assert (await http.get(READINGS)).status_code == 503
+            assert (await http.get("/health")).status_code == 200
+
+    asyncio.run(exercise())

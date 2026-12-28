@@ -1,0 +1,38 @@
+type: vertical-stack
+cards:
+  - type: entities
+    title: Water meter
+    entities:
+      - input_text.wmt_volume
+      - input_datetime.wmt_measured
+      - input_text.wmt_revision
+  - type: horizontal-stack
+    cards:
+      - type: button
+        name: Register
+        icon: mdi:water-plus
+        tap_action:
+          action: perform-action
+          perform_action: script.wmt_submit
+          data:
+            operation: create
+      - type: button
+        name: Correct
+        icon: mdi:pencil
+        tap_action:
+          action: perform-action
+          perform_action: script.wmt_submit
+          data:
+            operation: correct
+          confirmation:
+            text: Replace the selected revision with the entered measurement?
+      - type: button
+        name: Delete
+        icon: mdi:delete
+        tap_action:
+          action: perform-action
+          perform_action: script.wmt_submit
+          data:
+            operation: delete
+          confirmation:
+            text: Delete the selected revision?

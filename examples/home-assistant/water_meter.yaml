@@ -1,0 +1,83 @@
+# HA package. Replace the base URL with the address reachable from Home Assistant.
+input_text:
+  wmt_volume:
+    name: Meter reading (m³)
+    max: 19
+    pattern: '[0-9]{1,12}([.,][0-9]{1,6})?'
+  wmt_revision:
+    name: Revision ID for edits
+    max: 19
+    pattern: '[1-9][0-9]*'
+
+input_datetime:
+  wmt_measured:
+    name: Measurement time
+    has_date: true
+    has_time: true
+
+rest_command:
+  wmt_create:
+    url: "http://127.0.0.1:18081/api/v1/meters/1/readings"
+    method: POST
+    headers:
+      Authorization: !secret wmt_authorization
+    content_type: application/json
+    payload: >-
+      {{ dict(volume=states('input_text.wmt_volume') | trim | replace(',', '.'),
+              measured=as_datetime(state_attr('input_datetime.wmt_measured', 'timestamp')).isoformat()) | to_json }}
+  wmt_correct:
+    url: "http://127.0.0.1:18081/api/v1/meters/1/readings/{{ revision }}"
+    method: PUT
+    headers:
+      Authorization: !secret wmt_authorization
+    content_type: application/json
+    payload: >-
+      {{ dict(volume=states('input_text.wmt_volume') | trim | replace(',', '.'),
+              measured=as_datetime(state_attr('input_datetime.wmt_measured', 'timestamp')).isoformat()) | to_json }}
+  wmt_delete:
+    url: "http://127.0.0.1:18081/api/v1/meters/1/readings/{{ revision }}"
+    method: DELETE
+    headers:
+      Authorization: !secret wmt_authorization
+
+script:
+  wmt_submit:
+    alias: Water meter entry
+    mode: single
+    sequence:
+      - if:
+          - condition: template
+            value_template: >-
+              {{ operation in ['correct', 'delete'] and
+                 not (states('input_text.wmt_revision') | regex_match('^[1-9][0-9]{0,18}$')) }}
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: wmt_result
+              title: Water meter
+              message: Enter a valid revision ID before editing.
+          - stop: Invalid revision
+      - variables:
+          revision: "{{ states('input_text.wmt_revision') | int(0) }}"
+      - condition: template
+        value_template: "{{ operation in ['create', 'correct', 'delete'] }}"
+      - action: "rest_command.wmt_{{ operation }}"
+        data:
+          revision: "{{ revision }}"
+        response_variable: reply
+        continue_on_error: true
+      - action: persistent_notification.create
+        data:
+          notification_id: wmt_result
+          title: Water meter
+          message: >-
+            {% if reply is not defined %}
+              Connection failed. Check current readings before retrying.
+            {% elif reply.status in [200, 201] %}
+              {{ 'Created' if reply.status == 201 else 'Current result' }} ·
+              revision {{ reply.content.revision_id }} · {{ reply.content.volume }} m³ ·
+              {{ reply.content.measured }} · {{ 'deleted' if reply.content.deleted else 'active' }}
+            {% else %}
+              HTTP {{ reply.status }} · {{ reply.content.detail | default('Request failed') }}
+              {{ reply.content.fields | default([]) | join(', ') }}
+            {% endif %}

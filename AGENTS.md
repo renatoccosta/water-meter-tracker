@@ -1,0 +1,11 @@
+# Working agreement
+
+- Speak Brazilian Portuguese with the owner. Write code and technical identifiers in English. Prefer English for public docs and commits. Keep user messages ready for translation.
+- Inspect the working tree and local tooling first. Preserve unrelated changes. Follow the authorized stage in docs/roadmap.md and stop at its boundary. Keep this repository authoritative. Update README, requirements, roadmap, limitations and ADRs as decisions change.
+- This ARM64 host also runs live home automation. Without explicit permission never use sudo, install host tools, change OS settings, stop or restart existing containers, change existing Docker networks, change Home Assistant or Mosquitto, delete volumes, prune Docker, push, publish, configure remote secrets or deploy. Check ports first. Run containers unprivileged without the Docker socket.
+- Keep development separate. Use disposable services, mocks and anonymous synthetic fixtures. Never use production credentials in automated tests or rely on production HA. Distinct identifiers alone cannot isolate destructive tests. Never access Recorder storage directly.
+- Keep secrets, real env files, private data, databases, exports and backups out of Git and Docker contexts. Use consistent logging without sensitive values.
+- Prefer small typed functions, explicit errors and dependency injection where useful. Keep business rules independent of frameworks, persistence and adapters. Add dependencies only as needed and update uv.lock with uv.
+- Preserve originals, source and precision in SQLite. Use versioned migrations and transactions. Design idempotent processing, rebuildable statistics and recovery from partial sync failures.
+- Never use binary floats for volume or cost calculations. Evaluate integer litres and use Decimal where needed. Document conversions and rounding. Require timezone-aware timestamps, normalize storage to UTC and make display timezone configurable.
+- Test domain rules with unit tests and boundaries with integration tests. Run formatting, lint, type checks and tests via `docker build --target checks .` or the equivalent commands in docs/development.md. Expand the Docker context allowlist when adding modules or tests. Verify acceptance criteria and report gaps before declaring completion.
