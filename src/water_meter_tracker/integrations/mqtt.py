@@ -5,17 +5,39 @@ import logging
 import ssl
 from decimal import Decimal
 from hashlib import sha256
+from pathlib import Path
 from threading import Event
 from time import monotonic
 
 from paho.mqtt import client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
+from pydantic import BaseModel, ConfigDict, SecretStr
 
 from ..config import Settings
 from ..domain import Reading
 from ..services import Tracker
 
 _LOG = logging.getLogger(__name__)
+
+
+class Credentials(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    username: SecretStr
+    password: SecretStr
+
+
+def credentials(settings: Settings) -> Credentials | None:
+    if settings.mqtt_credentials_file:
+        data = Credentials.model_validate_json(Path(settings.mqtt_credentials_file).read_bytes())
+        if not data.username.get_secret_value().strip() or not data.password.get_secret_value():
+            raise ValueError("empty_mqtt_credentials")
+        return data
+    if settings.mqtt_username:
+        return Credentials(
+            username=SecretStr(settings.mqtt_username), password=settings.mqtt_password
+        )
+    return None
 
 
 def messages(settings: Settings, reading: Reading | None) -> dict[str, str]:
@@ -75,8 +97,9 @@ def _session(tracker: Tracker, settings: Settings, stop: Event) -> None:
         # Paho 2.2 omits the SSLContext parameter annotation.
         context = ssl.create_default_context()
         client.tls_set_context(context)  # pyright: ignore[reportUnknownMemberType]
-    if settings.mqtt_username:
-        client.username_pw_set(settings.mqtt_username, settings.mqtt_password.get_secret_value())
+    auth = credentials(settings)
+    if auth:
+        client.username_pw_set(auth.username.get_secret_value(), auth.password.get_secret_value())
     try:
         client.connect(settings.mqtt_host, settings.mqtt_port, keepalive=30)
         deadline = monotonic() + 5

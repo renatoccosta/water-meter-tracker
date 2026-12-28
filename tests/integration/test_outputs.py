@@ -153,3 +153,49 @@ def test_worker_retries_without_logging_credentials(
         assert "synthetic-test-secret" not in caplog.text
 
     asyncio.run(exercise())
+
+
+def test_mqtt_secret_file(tmp_path: Path) -> None:
+    from water_meter_tracker.integrations.mqtt import credentials
+
+    path = tmp_path / "mqtt.json"
+    settings = Settings(mqtt_credentials_file=str(path), mqtt_username="fallback")
+    with pytest.raises(FileNotFoundError):
+        credentials(settings)
+    path.write_text('{"username":"test","password":""}')
+    with pytest.raises(ValueError, match="empty_mqtt_credentials"):
+        credentials(settings)
+    path.write_text('{"username":"test","password":"synthetic-secret"}')
+    auth = credentials(settings)
+    assert auth and auth.username.get_secret_value() == "test"
+    assert auth.password.get_secret_value() == "synthetic-secret"
+    assert "synthetic-secret" not in repr(auth)
+    path.write_text('{"password":"synthetic-secret"}')
+    with pytest.raises(ValidationError) as exc:
+        credentials(settings)
+    assert "synthetic-secret" not in str(exc.value)
+
+
+def test_ha_secret_file(tmp_path: Path) -> None:
+    from water_meter_tracker.integrations.home_assistant import access_token
+
+    path = tmp_path / "home_assistant.json"
+    settings = Settings(
+        unit="synthetic",
+        ha_enabled=True,
+        ha_url="ws://localhost/api/websocket",
+        ha_credentials_file=str(path),
+        ha_token=SecretStr("fallback"),
+    )
+    with pytest.raises(FileNotFoundError):
+        access_token(settings)
+    path.write_text('{"token":""}')
+    with pytest.raises(ValueError, match="empty_ha_token"):
+        access_token(settings)
+    path.write_text('{"token":"synthetic-secret"}')
+    assert access_token(settings).get_secret_value() == "synthetic-secret"
+    assert "synthetic-secret" not in repr(access_token(settings))
+    path.write_text('{"unexpected":"synthetic-secret"}')
+    with pytest.raises(ValidationError) as exc:
+        access_token(settings)
+    assert "synthetic-secret" not in str(exc.value)

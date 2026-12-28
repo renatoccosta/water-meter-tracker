@@ -36,3 +36,17 @@ See [ADR 0009](decisions/0009-delivery.md) before changing destinations. No cost
 ## Isolated verification
 
 Run `docker build --target checks .` for the standard suite including the loopback WebSocket server. Run `sh scripts/statistics/outputs.sh` for a separate Docker smoke test. The latter shares a fresh network-disabled HA namespace with a disposable Mosquitto and the runtime image. It uses synthetic observations and a temporary token from the Stage 1 lab, no published ports or host service credentials. Images and build cache remain local. The test verifies Recorder readback and broker payloads. It does not pair the HA MQTT integration or inspect dashboard rendering.
+
+## Private MQTT credentials
+
+Use [the template](../examples/mqtt/credentials.example.json) for a local `private/mqtt.json` with nonempty username and password fields. Protect the parent directory (0700), restrict the file to its owner and grant read access to the container UID 10001. Check permissions again after edits. The file contains plaintext. Never commit it or put a password in the template.
+
+Add `-f compose.mqtt.yaml` after the base Compose file. The overlay mounts only the file read-only at /run/secrets/mqtt.json and clears the legacy username/password environment variables. WMT_MQTT_SECRET_PATH selects the host file. Use separate files for separate environments. For direct runs set WMT_MQTT_CREDENTIALS_FILE. When a file is selected, a missing or invalid file prevents authentication, even if legacy credentials are present. The client reads the file again at each connection. Recreate the application container after replacing a bind-mounted file.
+
+The overlay does not enable MQTT automatically. Validate with `docker compose -f compose.dev.yaml -f compose.mqtt.yaml config -q`. Choose an address reachable from inside the application container and configure TLS for untrusted networks.
+
+## Private Home Assistant token
+
+Copy the [empty template](../examples/home-assistant/credentials.example.json) to `private/home_assistant.json` and fill the token locally. Restrict the directory to the owner and grant read access to the file to container UID 10001. The file is plaintext. Use `-f compose.home-assistant.yaml` after the base Compose file. WMT_HA_SECRET_PATH overrides the host path. The overlay clears WMT_HA_TOKEN and mounts the JSON read-only. Direct runs may use WMT_HA_CREDENTIALS_FILE. A selected file takes precedence without fallback to an environment token.
+
+For a host-networked HA, the overlay adds host.docker.internal as a host gateway alias. Use the full WebSocket URL. Mounting the file alone does not enable publication. Keep WMT_HA_ENABLED (development WMT_DEV_HA_ENABLED) false during read-only checks. Enabling the worker authorizes writes to the configured statistic. Use separate tokens per environment.

@@ -22,11 +22,13 @@ class Settings(BaseSettings):
     hidroluz_interval_seconds: int = Field(default=86400, ge=3600)
     ha_enabled: bool = False
     ha_url: str = ""
+    ha_credentials_file: str = ""
     ha_token: SecretStr = SecretStr("")
     mqtt_enabled: bool = False
     mqtt_host: str = ""
     mqtt_port: int = Field(default=1883, ge=1, le=65535)
     mqtt_tls: bool = False
+    mqtt_credentials_file: str = ""
     mqtt_username: str = ""
     mqtt_password: SecretStr = SecretStr("")
     discovery_prefix: str = "homeassistant"
@@ -44,7 +46,7 @@ class Settings(BaseSettings):
                 or url.username is not None
                 or url.query
                 or url.fragment
-                or not self.ha_token.get_secret_value()
+                or not (self.ha_credentials_file or self.ha_token.get_secret_value())
                 or not re.fullmatch(r"water_meter_tracker:[a-z0-9_]+", self.water_statistic_id)
             ):
                 raise ValueError("Invalid Home Assistant configuration")

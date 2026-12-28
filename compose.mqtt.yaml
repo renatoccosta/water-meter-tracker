@@ -1,0 +1,14 @@
+# Optional private credentials for either standalone Compose file.
+services:
+  app:
+    environment:
+      WMT_MQTT_CREDENTIALS_FILE: /run/secrets/mqtt.json
+      WMT_MQTT_USERNAME: ""
+      WMT_MQTT_PASSWORD: ""
+    volumes:
+      - type: bind
+        source: ${WMT_MQTT_SECRET_PATH:-./private/mqtt.json}
+        target: /run/secrets/mqtt.json
+        read_only: true
+        bind:
+          create_host_path: false

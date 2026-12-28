@@ -1,0 +1,15 @@
+# Optional private token. Does not enable statistics publication.
+services:
+  app:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      WMT_HA_CREDENTIALS_FILE: /run/secrets/home_assistant.json
+      WMT_HA_TOKEN: ""
+    volumes:
+      - type: bind
+        source: ${WMT_HA_SECRET_PATH:-./private/home_assistant.json}
+        target: /run/secrets/home_assistant.json
+        read_only: true
+        bind:
+          create_host_path: false

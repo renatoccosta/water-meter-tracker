@@ -5,15 +5,33 @@ import json
 import logging
 from datetime import datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import simplejson
+from pydantic import BaseModel, ConfigDict, SecretStr
 from websockets.asyncio.client import ClientConnection, connect
 
 from ..config import Settings
 from ..domain import Hour
 from ..persistence import remember_hours
 from ..services import Tracker
+
+
+class Credentials(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    token: SecretStr
+
+
+def access_token(settings: Settings) -> SecretStr:
+    token = settings.ha_token
+    if settings.ha_credentials_file:
+        token = Credentials.model_validate_json(
+            Path(settings.ha_credentials_file).read_bytes()
+        ).token
+    if not token.get_secret_value().strip():
+        raise ValueError("empty_ha_token")
+    return token
 
 
 def projection(current: list[Hour], known: set[datetime]) -> list[Hour]:
@@ -127,6 +145,7 @@ async def synchronize(tracker: Tracker, settings: Settings) -> None:
     hours = await asyncio.to_thread(_snapshot, tracker, settings)
     if not hours:
         return
+    token = await asyncio.to_thread(access_token, settings)
     # websockets debug frames include the authentication message.
     logger = logging.getLogger(__name__ + ".transport")
     logger.setLevel(logging.WARNING)
@@ -136,9 +155,7 @@ async def synchronize(tracker: Tracker, settings: Settings) -> None:
         recorder = Recorder(socket, settings.water_statistic_id)
         if (await recorder.receive()).get("type") != "auth_required":
             raise RuntimeError("unexpected_handshake")
-        await socket.send(
-            json.dumps({"type": "auth", "access_token": settings.ha_token.get_secret_value()})
-        )
+        await socket.send(json.dumps({"type": "auth", "access_token": token.get_secret_value()}))
         if (await recorder.receive()).get("type") != "auth_ok":
             raise PermissionError("authentication_failed")
         for index in range(0, len(hours), 168):

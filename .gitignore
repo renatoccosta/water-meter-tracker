@@ -36,3 +36,7 @@ node_modules/
 
 hidroluz.json
 *.har.*
+
+mqtt.json
+
+home_assistant.json
