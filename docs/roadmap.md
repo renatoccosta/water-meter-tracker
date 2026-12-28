@@ -6,5 +6,5 @@
 3. **HA integration** — completed. See [outputs and verification](integrations.md) and [ADR 0009](decisions/0009-delivery.md).
 4. **Manual entry** — completed. See [REST and Home Assistant examples](manual-entry.md).
 5. **History** — offline import and reconciliation implemented with a tested physical baseline. [Energy handoff](history.md) awaits independent source validation and an approved cutover.
-6. **Hidroluz** — [polling adapter](hidroluz.md) implemented and checked offline. Live login and installation binding remain unverified.
+6. **Hidroluz** — [polling adapter](hidroluz.md) implemented and checked offline. Live login, serial binding and replay verified with disposable storage.
 7. **First release** — review security and docs, verify clean installation on ARM64 and AMD64, prepare authorized GHCR publication and separately approved production rollout.

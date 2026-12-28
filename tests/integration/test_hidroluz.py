@@ -138,3 +138,60 @@ def test_worker_recovery(
         engine.dispose()
 
     asyncio.run(exercise())
+
+
+def test_automatic_binding_preserves_history(tmp_path: Path) -> None:
+    db = tmp_path / "binding.db"
+    engine = open_database(db)
+    tracker = Tracker(engine)
+    start = datetime(2024, 1, 3, tzinfo=UTC)
+    meter = tracker.install("unit", "serial-pending", start)
+    anchor = tracker.submit(Reading(meter.id, start, Decimal("12"), Source.HISTORICAL))
+    settings = Settings(unit="unit")
+    periods = parse(PAGE.replace("ABC", "00123"))
+    assert ingest(tracker, settings, periods) == Outcome(skipped=1)
+    engine.dispose()
+    engine = open_database(db)
+    tracker = Tracker(engine)
+    bound = tracker.install("unit", "serial-pending", start)
+    assert bound.id == meter.id and bound.serial == "00123"
+    assert tracker.history(bound.id) == [anchor]
+    assert ingest(tracker, settings, periods) == Outcome(skipped=1)
+    with pytest.raises(PortalError, match="meter change"):
+        ingest(tracker, settings, parse(PAGE))
+    assert tracker.meters("unit") == [bound]
+    engine.dispose()
+
+
+def test_pending_serial_requires_unique_match(tmp_path: Path) -> None:
+    engine = open_database(tmp_path / "serial.db")
+    tracker = Tracker(engine)
+    at = datetime(2024, 1, 1, tzinfo=UTC)
+    first = tracker.install("unit", "serial-pending", at)
+    second = tracker.install("other", "serial-pending", at)
+    settings = Settings(unit="unit")
+    rows = parse(PAGE)
+    with pytest.raises(PortalError, match="multiple_serials"):
+        ingest(tracker, settings, rows + parse(PAGE.replace("ABC", "XYZ")))
+    assert tracker.meters("unit") == [first]
+    assert not tracker.history(first.id)
+    assert ingest(tracker, settings, rows) == Outcome(added=1)
+    assert ingest(tracker, settings, rows) == Outcome(repeated=1)
+    assert tracker.meters("unit")[0].serial == "ABC"
+    with pytest.raises(PortalError, match="serial_already_assigned"):
+        ingest(tracker, Settings(unit="other"), rows)
+    assert tracker.meters("other") == [second]
+    assert not tracker.history(second.id)
+    engine.dispose()
+
+
+def test_portal_iso_dates_and_decimal_indices() -> None:
+    html = (
+        PAGE.replace("01/01/24", "2024-01-01")
+        .replace("02/01/24", "2024-01-02")
+        .replace("10 m³", "10.0 m³")
+        .replace("1,250", "1.250")
+    )
+    assert parse(html) == parse(PAGE)
+    with pytest.raises(PortalError, match="invalid_period"):
+        parse(html.replace("2024-01-02", "2024-02-31"))

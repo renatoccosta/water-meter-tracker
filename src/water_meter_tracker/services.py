@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session
 from .domain import Conflict, Hour, Meter, Point, Reading, Source, hourly, reconcile, utc
 from .persistence import Installation, Revision
 
+PENDING_SERIAL = "serial-pending"
+
 
 @dataclass(frozen=True)
 class Record:
@@ -70,14 +72,17 @@ def _install(db: Session, unit: str, channel: str, serial: str, start: str) -> M
     if any(not s or s != s.strip() for s in (unit, channel, serial)):
         raise ValueError("invalid_meter")
     existing = db.scalar(
-        select(Installation).filter_by(unit=unit, channel=channel, serial=serial, installed=start)
+        select(Installation).filter_by(unit=unit, channel=channel, installed=start)
     )
-    if existing:
+    if existing and (existing.serial == serial or serial == PENDING_SERIAL):
         return existing.snapshot()
     for other in db.scalars(select(Installation)):
         if other.retired and other.retired <= start:
             continue
-        if other.serial == serial or (other.unit, other.channel) == (unit, channel):
+        if (serial != PENDING_SERIAL and other.serial == serial) or (other.unit, other.channel) == (
+            unit,
+            channel,
+        ):
             raise Conflict("overlapping_installation")
     row = Installation(unit=unit, channel=channel, serial=serial, installed=start)
     db.add(row)
@@ -146,6 +151,27 @@ class Tracker:
     def install(self, unit: str, serial: str, at: datetime, channel: str = "main") -> Meter:
         with self._transaction() as db:
             return _install(db, unit, channel, serial, utc(at).isoformat())
+
+    def bind_serial(self, meter_id: int, serial: str) -> Meter:
+        """Resolve a provisional installation once, preserving its identity and revisions."""
+        if not serial or serial != serial.strip() or serial == PENDING_SERIAL:
+            raise Conflict("invalid_serial")
+        with self._transaction() as db:
+            meter = _meter(db, meter_id)
+            if meter.retired is not None or meter.installed > datetime.now(UTC).isoformat():
+                raise Conflict("inactive_meter")
+            if meter.serial == serial:
+                return meter.snapshot()
+            if meter.serial != PENDING_SERIAL:
+                raise Conflict("serial_change_requires_review")
+            overlap = select(Installation.id).where(
+                Installation.serial == serial,
+                Installation.retired.is_(None) | (Installation.retired > meter.installed),
+            )
+            if db.scalar(overlap) is not None:
+                raise Conflict("serial_already_assigned")
+            meter.serial = serial
+            return meter.snapshot()
 
     def meters(self, unit: str) -> list[Meter]:
         with self._transaction(write=False) as db:

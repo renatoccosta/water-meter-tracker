@@ -16,7 +16,7 @@ from pydantic import BaseModel, SecretStr
 
 from ..config import Settings
 from ..domain import Conflict, Reading, Source
-from ..services import Tracker
+from ..services import PENDING_SERIAL, Tracker
 
 _LOG = logging.getLogger(__name__)
 _PORTAL = "https://www.hidroluzportal.com.br/Controle?cmd=logar"
@@ -119,7 +119,8 @@ def parse(html: str) -> list[Period]:
     for interval, _, serial, before, after, usage, flow in parser.rows:
         try:
             start, end = (
-                datetime.strptime(part, "%d/%m/%y").date() for part in interval.split(" a ")
+                datetime.strptime(part, "%Y-%m-%d" if "-" in part else "%d/%m/%y").date()
+                for part in interval.split(" a ")
             )
         except ValueError:
             raise PortalError("invalid_period") from None
@@ -172,9 +173,22 @@ def ingest(tracker: Tracker, settings: Settings, periods: list[Period]) -> Outco
     if len(meters) != 1:
         raise PortalError("active_meter_required")
     meter = meters[0]
+    serials = {period.serial for period in periods}
+    if not serials:
+        raise PortalError("serial_not_found")
+    if meter.serial == PENDING_SERIAL:
+        if len(serials) != 1:
+            raise PortalError("multiple_serials_require_confirmation")
+        try:
+            meter = tracker.bind_serial(meter.id, next(iter(serials)))
+        except Conflict as error:
+            raise PortalError(str(error)) from None
+        _LOG.info("Hidroluz serial associated with provisional installation")
     matches = [p for p in periods if p.serial == meter.serial]
     if not matches:
-        raise PortalError("serial_not_found")
+        raise PortalError("serial_not_found: possible meter change requires review")
+    if max(p.end for p in matches) < max(p.end for p in periods):
+        _LOG.warning("Hidroluz newer period for another serial: review possible meter change")
     outcome = Outcome()
     for period in matches:
         item = period.observation(meter.id)

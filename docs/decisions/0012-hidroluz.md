@@ -1,6 +1,6 @@
 # ADR-0012 — Hidroluz portal details
 
-**Accepted for the captured layout. Live authentication pending.**
+**Accepted. Live authentication and parsing verified.**
 
 ## Evidence
 
@@ -13,3 +13,7 @@ Use HTTPX and the standard HTML parser inside an isolated adapter. Avoid guessin
 ## Consequences
 
 The form and table layout can change without notice. Reject inconsistent payloads, protect the archive boundary and leave conflicts for review. A documented API would merit reevaluation. The observed HTML was checked offline without submitting the owner's credentials.
+
+## Initial association
+
+Reserve `serial-pending` for explicit provisional registrations. Only a single distinct portal serial may resolve the configured active installation. Bind in a write transaction and check for overlapping serial assignments. Never change a confirmed serial automatically. The account and selected unit must correspond because a unique serial alone cannot verify ownership.
