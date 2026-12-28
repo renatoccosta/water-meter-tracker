@@ -17,3 +17,5 @@ In another terminal run `curl -fsS http://127.0.0.1:18081/health`. Expect HTTP 2
 See [development](docs/development.md), [requirements](docs/requirements.md), [architecture](docs/architecture.md), [decisions](docs/decisions/) and [roadmap](docs/roadmap.md).
 
 **Stage 5** adds [offline historical import and verification](docs/history.md) for physical readings and separate hourly consumption exports. No Energy source changes run automatically.
+
+**Stage 6** adds [Hidroluz polling](docs/hidroluz.md) with serial matching, estimated measurement times and conflict reporting. It is disabled by default.

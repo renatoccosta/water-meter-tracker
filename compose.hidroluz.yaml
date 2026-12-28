@@ -1,0 +1,10 @@
+# Optional overlay. Mount only the provider credential file.
+services:
+  app:
+    volumes:
+      - type: bind
+        source: ${WMT_HIDROLUZ_SECRET_PATH:?Set the path to a private credentials file}
+        target: /run/secrets/hidroluz.json
+        read_only: true
+        bind:
+          create_host_path: false

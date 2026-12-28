@@ -1,0 +1,209 @@
+"""Read the authenticated Hidroluz detail tables, never the chart data."""
+
+import asyncio
+import json
+import logging
+import re
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time
+from decimal import Decimal
+from html.parser import HTMLParser
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import httpx
+from pydantic import BaseModel, SecretStr
+
+from ..config import Settings
+from ..domain import Conflict, Reading, Source
+from ..services import Tracker
+
+_LOG = logging.getLogger(__name__)
+_PORTAL = "https://www.hidroluzportal.com.br/Controle?cmd=logar"
+_ZONE = ZoneInfo("America/Sao_Paulo")
+
+
+class Credentials(BaseModel):
+    login: SecretStr
+    senha: SecretStr
+
+
+class PortalError(ValueError):
+    """A sanitized reason without response, request or account details."""
+
+
+class _Details(HTMLParser):
+    """Some portal rows have no closing tr tag."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.rows: list[list[str]] = []
+        self.headers: list[str] = []
+        self.cells: list[str] = []
+        self.parts: list[str] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "table":
+            self.headers = []
+        elif tag == "tr":
+            self.finish_row()
+        elif tag in {"th", "td"}:
+            self.parts = []
+
+    def handle_data(self, data: str) -> None:
+        if self.parts is not None:
+            self.parts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in {"td", "th"} and self.parts is not None:
+            value = " ".join("".join(self.parts).split())
+            self.parts = None
+            if tag == "th":
+                self.headers.append(value)
+            else:
+                self.cells.append(value)
+        elif tag in {"tbody", "tr", "table"}:
+            self.finish_row()
+
+    def finish_row(self) -> None:
+        if self.cells and self.headers[3:6] == ["Indice Anterior", "Indice Atual", "Consumo"]:
+            if len(self.cells) != 7 or self.headers[6:] != ["Fluxo Contínuo"]:
+                raise PortalError("unexpected_columns")
+            self.rows.append(self.cells)
+        self.cells = []
+
+
+def _volume(value: str) -> Decimal:
+    match = re.fullmatch(r"([0-9]{1,12}(?:[.,][0-9]{1,6})?)\s*m³", value)
+    if not match:
+        raise PortalError("invalid_volume")
+    return Decimal(match[1].replace(",", "."))
+
+
+@dataclass(frozen=True)
+class Period:
+    serial: str
+    start: date
+    end: date
+    previous: Decimal
+    current: Decimal
+    consumption: Decimal
+    continuous: bool
+
+    def observation(self, meter_id: int) -> Reading:
+        return Reading(
+            meter_id,
+            datetime.combine(self.end, time(12), tzinfo=_ZONE),
+            self.current,
+            Source.PROVIDER,
+            adapter="hidroluz",
+            external_id=self.end.isoformat(),
+            estimated=True,
+            metadata=json.dumps(
+                {
+                    "period_start": self.start.isoformat(),
+                    "previous_m3": str(self.previous),
+                    "consumption_m3": str(self.consumption),
+                    "continuous_flow": self.continuous,
+                },
+                sort_keys=True,
+            ),
+        )
+
+
+def parse(html: str) -> list[Period]:
+    parser = _Details()
+    parser.feed(html)
+    parser.close()
+    periods: dict[tuple[str, date], Period] = {}
+    for interval, _, serial, before, after, usage, flow in parser.rows:
+        try:
+            start, end = (
+                datetime.strptime(part, "%d/%m/%y").date() for part in interval.split(" a ")
+            )
+        except ValueError:
+            raise PortalError("invalid_period") from None
+        if not serial or start >= end or flow not in {"SIM", "NÃO"}:
+            raise PortalError("invalid_detail")
+        item = Period(
+            serial, start, end, _volume(before), _volume(after), _volume(usage), flow == "SIM"
+        )
+        if item.current - item.previous != item.consumption:
+            raise PortalError("inconsistent_indices")
+        key = (serial, end)
+        if key in periods and (
+            periods[key] != item or str(periods[key].current) != str(item.current)
+        ):
+            raise PortalError("ambiguous_period")
+        periods[key] = item
+    if not periods:
+        raise PortalError("no_details_or_login_rejected")
+    return sorted(periods.values(), key=lambda item: item.end)
+
+
+async def fetch(path: Path, transport: httpx.AsyncBaseTransport | None = None) -> list[Period]:
+    credentials = Credentials.model_validate_json(await asyncio.to_thread(path.read_bytes))
+    login = credentials.login.get_secret_value()
+    password = credentials.senha.get_secret_value()
+    if not login.strip() or not password:
+        raise PortalError("missing_credentials")
+    async with httpx.AsyncClient(
+        transport=transport, trust_env=False, follow_redirects=False, timeout=20
+    ) as client:
+        response = await client.post(_PORTAL, data={"login": login, "senha": password})
+        response.raise_for_status()
+        return parse(response.text)
+
+
+@dataclass
+class Outcome:
+    added: int = 0
+    repeated: int = 0
+    skipped: int = 0
+    conflicts: int = 0
+
+
+def ingest(tracker: Tracker, settings: Settings, periods: list[Period]) -> Outcome:
+    meters = [
+        m
+        for m in tracker.meters(settings.unit)
+        if m.channel == settings.channel and m.retired is None
+    ]
+    if len(meters) != 1:
+        raise PortalError("active_meter_required")
+    meter = meters[0]
+    matches = [p for p in periods if p.serial == meter.serial]
+    if not matches:
+        raise PortalError("serial_not_found")
+    outcome = Outcome()
+    for period in matches:
+        item = period.observation(meter.id)
+        if item.measured < meter.installed or item.measured > datetime.now(UTC):
+            outcome.skipped += 1
+            continue
+        try:
+            _, created = tracker.submit_with_status(item)
+        except Conflict as error:
+            outcome.conflicts += 1
+            _LOG.warning("Hidroluz conflict: %s", error)
+        else:
+            if created:
+                outcome.added += 1
+                if period.continuous:
+                    _LOG.warning("Hidroluz continuous flow reported")
+            else:
+                outcome.repeated += 1
+    return outcome
+
+
+async def run(tracker: Tracker, settings: Settings) -> None:
+    while True:
+        try:
+            periods = await fetch(Path(settings.hidroluz_credentials_file))
+            outcome = await asyncio.to_thread(ingest, tracker, settings, periods)
+            _LOG.info("Hidroluz poll: %s", outcome)
+        except PortalError as error:
+            _LOG.warning("Hidroluz poll rejected: %s", error)
+        except Exception as error:
+            _LOG.warning("Hidroluz poll failed (%s)", type(error).__name__)
+        await asyncio.sleep(settings.hidroluz_interval_seconds)

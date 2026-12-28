@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     unit: str = ""
     channel: str = "main"
     sync_seconds: int = Field(default=60, ge=5, le=86400)
+    hidroluz_enabled: bool = False
+    hidroluz_credentials_file: str = "/run/secrets/hidroluz.json"
+    hidroluz_interval_seconds: int = Field(default=86400, ge=3600)
     ha_enabled: bool = False
     ha_url: str = ""
     ha_token: SecretStr = SecretStr("")
@@ -30,7 +33,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_integrations(self) -> Self:
-        if self.ha_enabled or self.mqtt_enabled:
+        if self.ha_enabled or self.mqtt_enabled or self.hidroluz_enabled:
             if not self.unit.strip() or not self.channel.strip():
                 raise ValueError("Select a unit and channel")
         if self.ha_enabled:

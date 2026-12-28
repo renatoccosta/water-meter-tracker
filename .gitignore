@@ -29,3 +29,10 @@ backups/
 .vscode/
 .idea/
 node_modules/
+
+*.har
+/www.hidroluzporta.com.br*
+/www.hidroluzportal.com.br*
+
+hidroluz.json
+*.har.*

@@ -8,7 +8,7 @@ from threading import Event
 
 from ..config import Settings
 from ..services import Tracker
-from . import home_assistant, mqtt
+from . import hidroluz, home_assistant, mqtt
 
 
 async def _statistics(tracker: Tracker, settings: Settings) -> None:
@@ -33,10 +33,17 @@ async def workers(tracker: Tracker, settings: Settings) -> AsyncGenerator[None]:
     async with asyncio.TaskGroup() as tasks:
         if settings.mqtt_enabled:
             tasks.create_task(asyncio.to_thread(mqtt.run, tracker, settings, stop))
+        provider = (
+            tasks.create_task(hidroluz.run(tracker, settings))
+            if settings.hidroluz_enabled
+            else None
+        )
         stats = tasks.create_task(_statistics(tracker, settings)) if settings.ha_enabled else None
         try:
             yield
         finally:
             stop.set()
+            if provider:
+                provider.cancel()
             if stats:
                 stats.cancel()
