@@ -84,7 +84,7 @@ class Point:
 @dataclass(frozen=True)
 class Hour:
     start: datetime
-    state_ml: int
+    state_ml: int | None
     total_ml: int
 
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Stage 3 adds independent MQTT and WebSocket workers to the SQLite core. Stage 4 adds the [manual REST API](manual-entry.md). History, provider and device adapters remain planned.
+Stage 3 adds independent MQTT and WebSocket workers to the SQLite core. Stage 4 adds the [manual REST API](manual-entry.md). Stage 5 adds [offline import](history.md). Consumption exports remain separate from physical readings. Provider and device adapters remain planned.
 
 ```mermaid
 flowchart LR

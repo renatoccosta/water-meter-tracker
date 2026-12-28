@@ -19,3 +19,7 @@ The first reading in each installation or reset segment adds zero. Preserve the 
 ## Delivery ledger
 
 Migration 0002_statistics adds statistics_targets and statistics_hours to track stream bindings and attempted UTC hours. See [ADR 0009](decisions/0009-delivery.md).
+
+## Historical usage
+
+Revision 0003_consumption adds historical_consumption keyed by series and UTC hour, with original local time, timezone, raw delta, unit, integer millilitres and receipt time. It does not create meter observations. See [ADR 0011](decisions/0011-historical-consumption.md).

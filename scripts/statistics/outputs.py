@@ -12,6 +12,7 @@ from paho.mqtt import subscribe
 from pydantic import SecretStr
 
 from water_meter_tracker.config import Settings
+from water_meter_tracker.consumption import Usage, archive
 from water_meter_tracker.domain import Reading, Source
 from water_meter_tracker.integrations import workers
 from water_meter_tracker.integrations.home_assistant import synchronize
@@ -54,6 +55,31 @@ async def main() -> None:
     await synchronize(tracker, settings)
     await synchronize(tracker, settings)
     print("Recorder fractional correction, neutralization and replay OK")
+    archive(
+        engine,
+        [
+            Usage(
+                "fixture",
+                (start + timedelta(hours=i)).isoformat(),
+                f"01.01.2024 0{i}:00",
+                "UTC",
+                "m³",
+                str(delta),
+                delta * 1_000_000,
+            )
+            for i, delta in enumerate([0, 3, 2])
+        ],
+    )
+    anchor = start + timedelta(hours=2)
+    other = tracker.install("bridge", "fixture", anchor)
+    tracker.bind_archive("fixture", Reading(other.id, anchor, Decimal("10"), Source.HISTORICAL))
+    tracker.submit(Reading(other.id, anchor + timedelta(hours=1), Decimal("11.500"), Source.MANUAL))
+    bridge = settings.model_copy(
+        update={"unit": "bridge", "water_statistic_id": "water_meter_tracker:bridge"}
+    )
+    await synchronize(tracker, bridge)
+    await synchronize(tracker, bridge)
+    print("Archive sum-only hours and physical handoff OK")
     prefix = settings.mqtt_prefix
     async with workers(tracker, settings):
         assert await retained(prefix + "availability") == b"online"

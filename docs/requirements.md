@@ -17,3 +17,7 @@ The [isolated experiment](statistics-experiment.md) verifies administrator-only 
 ## Stage 2 verification
 
 The [core](data-model.md) covers installation boundaries, separate unit and channel histories, backdated readings, exact deltas, reset and replacement baselines, corrections, deletion and concurrent replay. See [ADR 0008](decisions/0008-reconciliation.md) for assumptions and limits.
+
+## Stage 5 verification
+
+[Offline migration](history.md) checks complete hourly exports and supports transactional physical backfills. Reconcile monthly and annual totals before authorizing an Energy source change.

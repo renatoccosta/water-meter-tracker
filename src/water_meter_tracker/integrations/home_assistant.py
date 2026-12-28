@@ -11,7 +11,7 @@ import simplejson
 from websockets.asyncio.client import ClientConnection, connect
 
 from ..config import Settings
-from ..domain import Hour, hourly
+from ..domain import Hour
 from ..persistence import remember_hours
 from ..services import Tracker
 
@@ -19,7 +19,8 @@ from ..services import Tracker
 def projection(current: list[Hour], known: set[datetime]) -> list[Hour]:
     """Neutralize obsolete hours without deleting a remote series."""
     actual = {hour.start: hour for hour in current}
-    state = total = 0
+    state: int | None = 0
+    total = 0
     result: list[Hour] = []
     for start in sorted(known | actual.keys()):
         if start in actual:
@@ -30,7 +31,7 @@ def projection(current: list[Hour], known: set[datetime]) -> list[Hour]:
 
 
 def _snapshot(tracker: Tracker, settings: Settings) -> list[Hour]:
-    current = hourly(tracker.points(settings.unit, settings.channel))
+    current = tracker.statistics(settings.unit, settings.channel)
     target = settings.ha_url + "|" + settings.water_statistic_id
     known = remember_hours(
         tracker.engine, target, settings.unit, settings.channel, [h.start for h in current]
@@ -85,7 +86,10 @@ class Recorder:
             h
             for h in hours
             if remote.get(int(h.start.timestamp()) * 1000)
-            != (Decimal(h.state_ml).scaleb(-6), Decimal(h.total_ml).scaleb(-6))
+            != (
+                None if h.state_ml is None else Decimal(h.state_ml).scaleb(-6),
+                Decimal(h.total_ml).scaleb(-6),
+            )
         ]
 
     async def sync(self, hours: list[Hour]) -> None:
@@ -106,7 +110,7 @@ class Recorder:
             stats=[
                 {
                     "start": h.start.isoformat(),
-                    "state": Decimal(h.state_ml).scaleb(-6),
+                    **({"state": Decimal(h.state_ml).scaleb(-6)} if h.state_ml is not None else {}),
                     "sum": Decimal(h.total_ml).scaleb(-6),
                 }
                 for h in missing
