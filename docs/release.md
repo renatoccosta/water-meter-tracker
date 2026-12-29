@@ -59,5 +59,5 @@ Trivy 0.77.0 scanned a single-platform ARM64 Docker archive (vulnerability scann
 No critical or Python package findings remained. Debian reported 53 high package
 findings (16 distinct IDs, up from 19 high package findings on Bookworm), 80 medium,
 71 low and 31 unknown. No fixed package version was listed. Re-scan both architectures
-and assess the remaining high findings before publication, especially SQLite.
+and check the [risk assessment and automated gate](security.md) before publication.
 These counts are not evidence that all affected code paths are reachable.

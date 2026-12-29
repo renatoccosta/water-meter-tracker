@@ -26,5 +26,8 @@ jobs:
           done
       - name: Locked sync, Ruff format and lint, Pyright and pytest
         run: docker build --target checks .
-      - name: Verify isolated runtime
-        run: sh scripts/check-runtime.sh
+      - name: Verify and scan the same native runtime
+        run: |
+          image=$(docker build -q .)
+          sh scripts/check-runtime.sh "$image"
+          sh scripts/scan-runtime.sh "$image"

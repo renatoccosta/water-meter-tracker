@@ -29,6 +29,9 @@ services:
     volumes:
       - data:/data
     stop_grace_period: 20s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 volumes:

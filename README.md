@@ -25,3 +25,5 @@ See [development](docs/development.md), [requirements](docs/requirements.md), [a
 ## License
 
 [MIT](LICENSE)
+
+See the [security policy](SECURITY.md) and [runtime risk review](docs/security.md).

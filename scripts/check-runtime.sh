@@ -1,8 +1,10 @@
 #!/bin/sh
 # Test the actual image entrypoint with fresh storage and no external network.
 set -eu
-image=$(docker build -q .)
+image=${1:-$(docker build -q .)}
 cid=$(docker run --rm -d --network none --cap-drop ALL \
+    --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777 \
+    --tmpfs /data:rw,uid=10001,gid=10001,mode=0700 \
     --security-opt no-new-privileges:true "$image")
 trap 'docker stop -t 20 "$cid" >/dev/null' EXIT
 docker exec -i "$cid" python - <<'PY'
@@ -14,6 +16,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 assert os.getuid() == 10001
+assert os.statvfs("/").f_flag & os.ST_RDONLY
 base = "http://127.0.0.1:8000"
 for attempt in range(30):
     try:
