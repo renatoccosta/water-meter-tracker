@@ -1,0 +1,47 @@
+# First release — 0.1.0 (unreleased)
+
+The candidate supports versioned readings, manual REST entry, historical archive binding,
+optional Hidroluz polling, MQTT Discovery and external Home Assistant water statistics.
+Statistics are derived from SQLite. No Energy preferences are changed by the application.
+
+## Verify before publishing
+
+- Review tracked files **and history** for secrets, personal exports and author metadata
+  before the first public push. Ignore rules do not protect previously committed data.
+  The initial filename and common credential pattern checks found no matches for private
+  exports or tokens. This is not a comprehensive secret or dependency audit.
+- Run `docker build --target checks .` and `sh scripts/check-runtime.sh`.
+  The latter builds the runtime, starts only a new container without external networking,
+  published ports or mounts, and checks UID, migrations, health and default API denial.
+  It stops its own disposable container. Local ARM64 passed with 49 automated tests.
+- After approval, push the reviewed branch **without tags**. Confirm both native CI jobs
+  pass on the intended commit. Local ARM64 results do not validate AMD64.
+- Review dependency and image vulnerability findings before release. Check the release
+  version against the project metadata and review third-party redistribution terms (project license: MIT).
+
+## Publication (separate approval)
+
+Pushing the matching stable tag (initially `v0.1.0`) triggers publication, not a dry run.
+Manual publication also requires selecting a matching tag. Both paths require CI.
+Verify the GHCR package visibility, pull access and both architectures with
+`docker buildx imagetools inspect ghcr.io/renatoccosta/water-meter-tracker:0.1.0`.
+Record the manifest digest. Do not move released tags. Nothing deploys automatically.
+
+## Production (separate approval)
+
+1. Check the loopback port, reserve independent storage and use the reviewed image
+   digest in WMT_IMAGE with [production Compose](../compose.yaml). Never merge the dev file.
+   Back up the original archive and take a consistent SQLite backup before startup
+   migrations. Verify restore on a separate copy. Record previous settings and image.
+2. Start with integrations off. Check health, database identity and the selected unit.
+   Keep the API on loopback, use a dedicated API token and protect the environment file.
+   Docker administrators can inspect environment values. Use read-only credential
+   overlays for [outputs](integrations.md) and [Hidroluz](hidroluz.md).
+   Prefer encrypted transports. Enable one integration at a time and avoid parallel writers.
+3. Follow the [Energy checklist](history.md#energy-cutover-checklist). Visual confirmation
+   of the development series does not replace independent historical total validation.
+   Keep the old source available and never count both series together.
+4. On discrepancies, suspend the new writers, preserve new readings for reconciliation,
+   restore the previous Energy selection and, if needed, roll back to the previous
+   image and compatible database copy. On first install leave the old system in service.
+   Do not purge Recorder or overwrite the failed database.

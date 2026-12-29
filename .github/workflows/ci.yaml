@@ -1,19 +1,30 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Validate Compose files
         run: |
-          docker compose -f compose.dev.yaml config -q
-          WMT_IMAGE=ghcr.io/example/water-meter-tracker:0.1.0 docker compose -f compose.yaml config -q
+          export WMT_IMAGE=ghcr.io/example/water-meter-tracker:0.1.0
+          export WMT_HIDROLUZ_SECRET_PATH=./examples/hidroluz/credentials.example.json
+          for base in compose.dev.yaml compose.yaml; do
+            docker compose -f "$base" config -q
+            docker compose -f "$base" -f compose.mqtt.yaml -f compose.home-assistant.yaml -f compose.hidroluz.yaml config -q
+          done
       - name: Locked sync, Ruff format and lint, Pyright and pytest
         run: docker build --target checks .
-      - name: Build runtime
-        run: docker build .
+      - name: Verify isolated runtime
+        run: sh scripts/check-runtime.sh

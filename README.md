@@ -1,6 +1,8 @@
 # Water Meter Tracker
 
-Self-hosted residential water meter tracking for homes with occasional readings. The planned service will combine manual, historical, provider and device readings in SQLite and supply Home Assistant with current readings and consumption history.
+Self-hosted residential water meter tracking for homes with occasional readings. Combine manual readings, historical imports and optional Hidroluz polling in SQLite. Publish the latest register over MQTT and synchronize consumption history separately with Home Assistant. Physical device adapters are future work.
+
+**Pre-release:** see the [release checklist](docs/release.md) for verification, publication and rollback. No production image is required for development.
 
 **Stage 2** stores meter installations and versioned readings in SQLite. The [core](docs/data-model.md) rebuilds consumption intervals and hourly totals. Startup applies migrations. The [manual REST API and Home Assistant examples](docs/manual-entry.md) require a dedicated application token. Health checks remain public. [Stage 3 outputs](docs/integrations.md) provide optional MQTT Discovery and verified Home Assistant statistics synchronization. Both are disabled by default.
 
@@ -19,3 +21,7 @@ See [development](docs/development.md), [requirements](docs/requirements.md), [a
 **Stage 5** adds [offline historical import and verification](docs/history.md) for physical readings and separate hourly consumption exports. No Energy source changes run automatically.
 
 **Stage 6** adds [Hidroluz polling](docs/hidroluz.md) with automatic association for provisional meters, estimated measurement times and conflict reporting. It is disabled by default.
+
+## License
+
+[MIT](LICENSE)
