@@ -1,6 +1,10 @@
-# First release — 0.1.0 (unreleased)
+# First release — [0.1.0](https://github.com/renatoccosta/water-meter-tracker/releases/tag/v0.1.0) (2026-12-29)
 
-The candidate supports versioned readings, manual REST entry, historical archive binding,
+[Release run](https://github.com/renatoccosta/water-meter-tracker/actions/runs/52537977117) at `280671e`. Anonymous ARM64 pull and isolated startup verified. Both published platforms passed the scan policy.
+
+Pinned image: `ghcr.io/renatoccosta/water-meter-tracker@sha256:b6886a2d38372a83cc751b9e1982ad0606a725da7c54b797de4caaf9d8d0d15c`.
+
+The release supports versioned readings, manual REST entry, historical archive binding,
 optional Hidroluz polling, MQTT Discovery and external Home Assistant water statistics.
 Statistics are derived from SQLite. No Energy preferences are changed by the application.
 
