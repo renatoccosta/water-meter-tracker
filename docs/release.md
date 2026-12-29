@@ -13,7 +13,7 @@ Statistics are derived from SQLite. No Energy preferences are changed by the app
 - Run `docker build --target checks .` and `sh scripts/check-runtime.sh`.
   The latter builds the runtime, starts only a new container without external networking,
   published ports or mounts, and checks UID, migrations, health and default API denial.
-  It stops its own disposable container. Local ARM64 passed with 49 automated tests.
+  It stops its own disposable container. The [first native CI run](https://github.com/renatoccosta/water-meter-tracker/actions/runs/52529416245) passed 49 tests and the isolated runtime check on each architecture.
 - After approval, push the reviewed branch **without tags**. Confirm both native CI jobs
   pass on the intended commit. Local ARM64 results do not validate AMD64.
 - Review dependency and image vulnerability findings before release. Check the release
@@ -45,3 +45,19 @@ Record the manifest digest. Do not move released tags. Nothing deploys automatic
    restore the previous Energy selection and, if needed, roll back to the previous
    image and compatible database copy. On first install leave the old system in service.
    Do not purge Recorder or overwrite the failed database.
+
+## Runtime security review (2026-12-29)
+
+The release candidate uses a digest-pinned Python 3.13 slim Trixie base. The previous
+Bookworm image triggered critical findings for [SQLite](https://security-tracker.debian.org/tracker/CVE-2025-7458)
+and [zlib](https://security-tracker.debian.org/tracker/CVE-2023-45853). Debian says
+the affected minizip code was not built from Bookworm zlib, but its SQLite version
+was affected. Both are fixed in Trixie. The runtime also omits pip and ensurepip;
+build and test tools stay in separate stages.
+
+Trivy 0.77.0 scanned a single-platform ARM64 Docker archive (vulnerability scanner).
+No critical or Python package findings remained. Debian reported 53 high package
+findings (16 distinct IDs, up from 19 high package findings on Bookworm), 80 medium,
+71 low and 31 unknown. No fixed package version was listed. Re-scan both architectures
+and assess the remaining high findings before publication, especially SQLite.
+These counts are not evidence that all affected code paths are reachable.

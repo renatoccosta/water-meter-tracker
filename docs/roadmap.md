@@ -7,4 +7,4 @@
 4. **Manual entry** — completed. See [REST and Home Assistant examples](manual-entry.md).
 5. **History** — offline import and reconciliation implemented with a tested physical baseline. [Energy handoff](history.md) awaits independent source validation and an approved cutover.
 6. **Hidroluz** — [polling adapter](hidroluz.md) implemented and checked offline. Live login, serial binding and replay verified with disposable storage.
-7. **First release** — [preparation in progress](release.md). Local ARM64 runtime verified. Native CI on both architectures, authorized GHCR publication and separately approved production rollout remain pending.
+7. **First release** — [preparation in progress](release.md). Native AMD64 and ARM64 CI passed, including clean runtime checks. GHCR publication and production rollout remain separate approvals.
