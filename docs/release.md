@@ -1,4 +1,13 @@
-# First release — [0.1.0](https://github.com/renatoccosta/water-meter-tracker/releases/tag/v0.1.0) (2026-12-29)
+# Releases
+
+## 0.2.0 — Diagnostics
+
+[Diagnostics](diagnostics.md) adds authenticated status reporting, MQTT Discovery,
+scheduled and on-demand Hidroluz checks, and Home Assistant alerts.
+Before upgrading, test a SQLite backup restore. Migration `0005_diagnostics`
+requires a pre-upgrade snapshot for rollback to 0.1.0. Use the matching HA examples.
+
+## First release — [0.1.0](https://github.com/renatoccosta/water-meter-tracker/releases/tag/v0.1.0) (2026-12-29)
 
 [Release run](https://github.com/renatoccosta/water-meter-tracker/actions/runs/52537977117) at `280671e`. Anonymous ARM64 pull and isolated startup verified. Both published platforms passed the scan policy.
 
@@ -28,7 +37,7 @@ Statistics are derived from SQLite. No Energy preferences are changed by the app
 Pushing the matching stable tag (initially `v0.1.0`) triggers publication, not a dry run.
 Manual publication also requires selecting a matching tag. Both paths require CI.
 Verify the GHCR package visibility, pull access and both architectures with
-`docker buildx imagetools inspect ghcr.io/renatoccosta/water-meter-tracker:0.1.0`.
+`docker buildx imagetools inspect ghcr.io/renatoccosta/water-meter-tracker:0.2.0`.
 Record the manifest digest. Do not move released tags. Nothing deploys automatically.
 
 ## Production (separate approval)

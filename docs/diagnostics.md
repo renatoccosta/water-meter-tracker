@@ -1,4 +1,4 @@
-# Diagnostics and on-demand polling (0.2.0 development)
+# Diagnostics and on-demand polling (0.2.0)
 
 These features are not in the published 0.1.0 image. Run one process for each
 SQLite file. Back up and test a restore before upgrading. Migration

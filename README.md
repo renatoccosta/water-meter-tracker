@@ -2,9 +2,9 @@
 
 Self-hosted residential water meter tracking for homes with occasional readings. Combine manual readings, historical imports and optional Hidroluz polling in SQLite. Publish the latest register over MQTT and synchronize consumption history separately with Home Assistant. Physical device adapters are future work.
 
-**[Release 0.1.0](https://github.com/renatoccosta/water-meter-tracker/releases/tag/v0.1.0)** — Linux ARM64 and AMD64. Set `WMT_IMAGE=ghcr.io/renatoccosta/water-meter-tracker:0.1.0` for production Compose. See the [release checklist](docs/release.md) before deployment.
+**[Release 0.2.0](https://github.com/renatoccosta/water-meter-tracker/releases/tag/v0.2.0)** — Linux ARM64 and AMD64. Set `WMT_IMAGE=ghcr.io/renatoccosta/water-meter-tracker:0.2.0` for production Compose. See the [release checklist](docs/release.md) before deployment.
 
-**Development branch (0.2.0, not published):** [diagnostics, scheduled and manual provider checks, and HA alerts](docs/diagnostics.md). Use examples matching your installed version.
+**New in 0.2.0:** [diagnostics, scheduled and manual provider checks, and HA alerts](docs/diagnostics.md). Use examples matching your installed version.
 
 ## Operator guides
 
