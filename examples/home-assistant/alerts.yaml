@@ -1,0 +1,36 @@
+# Optional HA package. Adapt entity IDs and notification destinations locally.
+automation:
+  - alias: Water meter - stale reading or provider flow report
+    triggers:
+      - trigger: state
+        entity_id:
+          - binary_sensor.water_meter_tracker_reading_stale
+          - binary_sensor.water_meter_tracker_continuous_flow_reported
+        to: "on"
+    actions:
+      - action: persistent_notification.create
+        data:
+          title: Water meter
+          notification_id: "{{ trigger.entity_id }}"
+          message: >-
+            {{ 'Check for a possible leak. Hidroluz reported continuous flow for its last period.'
+               if trigger.entity_id.endswith('continuous_flow_reported')
+               else 'A new physical reading is overdue.' }}
+  - alias: Water meter - integration failure
+    triggers:
+      - trigger: state
+        entity_id:
+          - sensor.water_meter_tracker_hidroluz_status
+          - sensor.water_meter_tracker_statistics_status
+        to: "ERROR"
+        for: "00:15:00"
+      - trigger: state
+        entity_id: sensor.water_meter_tracker_service_status
+        to: unavailable
+        for: "00:05:00"
+    actions:
+      - action: persistent_notification.create
+        data:
+          title: Water meter
+          notification_id: "{{ trigger.entity_id }}"
+          message: "Check the diagnostics dashboard: {{ trigger.entity_id }} is {{ trigger.to_state.state }}."

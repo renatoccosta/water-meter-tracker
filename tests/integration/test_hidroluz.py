@@ -126,13 +126,19 @@ def test_worker_recovery(
             return parse(PAGE)
 
         monkeypatch.setattr(hidroluz, "fetch", simulated)
-        settings = Settings(unit="sample", hidroluz_enabled=True).model_copy(
-            update={"hidroluz_interval_seconds": 0.05}
-        )
-        async with workers(tracker, settings):
+        settings = Settings(unit="sample", hidroluz_enabled=True)
+        async with workers(tracker, settings) as diag:
             async with asyncio.timeout(5):
-                while attempts < 3:
-                    await asyncio.sleep(0.02)
+                for attempt in range(3):
+                    diag.request.set()
+                    while diag.request.is_set():
+                        await asyncio.sleep(0.02)
+                    result = diag.snapshot()["integrations"]["hidroluz"]
+                    assert result["status"] == ("ERROR" if attempt == 0 else "OK")
+                    assert result["consecutive_failures"] == int(attempt == 0)
+                assert attempts == 3
+                result = diag.snapshot()["integrations"]["hidroluz"]
+                assert result["added"] == 0 and result["last_import"]
         assert len(tracker.observations(1)) == 1
         assert "secret-placeholder" not in caplog.text
         engine.dispose()

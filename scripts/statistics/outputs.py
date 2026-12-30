@@ -84,6 +84,10 @@ async def main() -> None:
     async with workers(tracker, settings):
         assert await retained(prefix + "availability") == b"online"
         assert json.loads(await retained(prefix + "state"))["value"] == "76.800000"
+        diagnostic = json.loads(await retained(prefix + "diagnostics"))
+        assert diagnostic["mqtt_status"] == "OK" and diagnostic["hidroluz_status"] == "DISABLED"
+        stale = json.loads(await retained("homeassistant/binary_sensor/+/reading_stale/config"))
+        assert stale["entity_category"] == "diagnostic"
         config = json.loads(await retained("homeassistant/sensor/+/value/config"))
         assert config["state_topic"] == prefix + "state" and "state_class" not in config
     assert await retained(prefix + "availability") == b"offline"

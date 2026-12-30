@@ -5,7 +5,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from html.parser import HTMLParser
 from pathlib import Path
@@ -15,6 +15,7 @@ import httpx
 from pydantic import BaseModel, SecretStr
 
 from ..config import Settings
+from ..diagnostics import Diagnostics
 from ..domain import Conflict, Reading, Source
 from ..services import PENDING_SERIAL, Tracker
 
@@ -210,14 +211,91 @@ def ingest(tracker: Tracker, settings: Settings, periods: list[Period]) -> Outco
     return outcome
 
 
-async def run(tracker: Tracker, settings: Settings) -> None:
+def next_slot(now: datetime, settings: Settings) -> datetime:
+    """First future local slot. Use the first fold and normalize spring gaps forward."""
+    zone = ZoneInfo(settings.timezone)
+    day = now.astimezone(zone).date()
+    clock = time.fromisoformat(settings.hidroluz_schedule)
+    candidate = datetime.combine(day, clock, zone).astimezone(UTC)
+    if candidate <= now:
+        candidate = datetime.combine(day + timedelta(days=1), clock, zone).astimezone(UTC)
+    return candidate
+
+
+async def poll(tracker: Tracker, settings: Settings, diag: Diagnostics) -> bool:
+    """Return whether a transient failure allows a retry."""
+    diag.start("hidroluz")
+    retry = False
+    try:
+        periods = await fetch(Path(settings.hidroluz_credentials_file))
+        outcome = await asyncio.to_thread(ingest, tracker, settings, periods)
+        meters = await asyncio.to_thread(tracker.meters, settings.unit)
+        serial = next(m.serial for m in meters if m.channel == settings.channel and not m.retired)
+        latest = max((p for p in periods if p.serial == serial), key=lambda p: p.end)
+        await asyncio.to_thread(
+            diag.finish,
+            "hidroluz",
+            added=outcome.added,
+            conflicts=outcome.conflicts,
+            flow=latest.continuous,
+            warning=any(p.end > latest.end for p in periods),
+        )
+        return False
+    except httpx.TransportError:
+        reason = "network_error"
+        retry = True
+    except httpx.HTTPStatusError as exc:
+        retry = exc.response.status_code >= 500
+        reason = "authentication_failed" if exc.response.status_code in (401, 403) else "http_error"
+    except PortalError as exc:
+        code = str(exc).split(":")[0]
+        reason = (
+            code
+            if code
+            in {
+                "no_details_or_login_rejected",
+                "serial_not_found",
+                "active_meter_required",
+                "multiple_serials_require_confirmation",
+                "missing_credentials",
+            }
+            else "invalid_portal_data"
+        )
+    except (OSError, ValueError):
+        reason = "invalid_credentials_file"
+    except Exception:
+        reason = "processing_failed"
+    _LOG.warning("Hidroluz poll failed: %s", reason)
+    await asyncio.to_thread(diag.finish, "hidroluz", reason)
+    return retry
+
+
+async def run(tracker: Tracker, settings: Settings, diag: Diagnostics) -> None:
+    delays = (900, 1800, 3600, 21600)
+    failures = 0
+    diag.next_poll = next_slot(datetime.now(UTC), settings)
     while True:
-        try:
-            periods = await fetch(Path(settings.hidroluz_credentials_file))
-            outcome = await asyncio.to_thread(ingest, tracker, settings, periods)
-            _LOG.info("Hidroluz poll: %s", outcome)
-        except PortalError as error:
-            _LOG.warning("Hidroluz poll rejected: %s", error)
-        except Exception as error:
-            _LOG.warning("Hidroluz poll failed (%s)", type(error).__name__)
-        await asyncio.sleep(settings.hidroluz_interval_seconds)
+        now = datetime.now(UTC)
+        due = min(diag.next_poll, diag.retry_at or diag.next_poll)
+        if not diag.request.is_set() and now < due:
+            try:
+                await asyncio.wait_for(diag.request.wait(), min((due - now).total_seconds(), 60))
+            except TimeoutError:
+                pass
+            continue
+        diag.request.set()
+        diag.retry_at = None
+        if now >= diag.next_poll:
+            diag.next_poll = next_slot(now, settings)
+        retry = await poll(tracker, settings, diag)
+        now = datetime.now(UTC)
+        if now >= diag.next_poll:
+            diag.next_poll = next_slot(now, settings)
+        if retry:
+            candidate = now + timedelta(seconds=delays[min(failures, len(delays) - 1)])
+            if candidate < diag.next_poll:
+                diag.retry_at = candidate
+            failures += 1
+        else:
+            failures = 0
+        diag.request.clear()

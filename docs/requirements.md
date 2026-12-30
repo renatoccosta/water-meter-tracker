@@ -28,5 +28,17 @@ Verify manual entry across SQLite, REST, retained MQTT, HA sensors and hourly
 statistics. Test correction and deletion with synthetic data. Keep previous
 Energy statistics available for rollback. External backup infrastructure owns
 scheduling and retention; operators must verify consistent restores before
-upgrades. See [operations](operations.md). Integration diagnostics and tariff
-support are separate future stages, not guarantees of the health endpoint.
+upgrades. See [operations](operations.md). Integration diagnostics are independent of liveness. Tariffs remain planned.
+
+## Stage 8 decisions (implemented, not deployed)
+
+- Poll Hidroluz daily at a configurable local wall-clock time in the selected
+  timezone. Restarting the process must not shift the daily schedule. Use 08:00 in America/Sao_Paulo for the reference deployment.
+- Mark the register stale once 35 days have elapsed since the latest effective
+  measurement across sources. A successful poll with no new reading does not
+  reset its age. Distinguish missing readings from a fresh measurement.
+- Publish diagnostic signals for Home Assistant automations. Home Assistant
+  owns alert delivery; Tracker does not send user notifications.
+- Provide a dashboard action for an on-demand Hidroluz poll through the
+  authenticated API. Use the same ingestion and deduplication rules as scheduled
+  polling, prevent overlapping requests and preserve the next daily slot.

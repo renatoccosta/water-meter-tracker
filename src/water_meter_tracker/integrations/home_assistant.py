@@ -141,10 +141,10 @@ class Recorder:
         raise RuntimeError("statistics_verification_failed")
 
 
-async def synchronize(tracker: Tracker, settings: Settings) -> None:
+async def synchronize(tracker: Tracker, settings: Settings) -> datetime | None:
     hours = await asyncio.to_thread(_snapshot, tracker, settings)
     if not hours:
-        return
+        return None
     token = await asyncio.to_thread(access_token, settings)
     # websockets debug frames include the authentication message.
     logger = logging.getLogger(__name__ + ".transport")
@@ -160,3 +160,4 @@ async def synchronize(tracker: Tracker, settings: Settings) -> None:
             raise PermissionError("authentication_failed")
         for index in range(0, len(hours), 168):
             await recorder.sync(hours[index : index + 168])
+    return hours[-1].start

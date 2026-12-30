@@ -1,4 +1,4 @@
-# HA package. Replace all four base URLs and meter IDs with the address reachable from Home Assistant.
+# HA package. Set the API base URL on every command and the meter ID on reading endpoints.
 input_text:
   wmt_volume:
     name: Meter reading (m³)
@@ -48,7 +48,35 @@ rest_command:
     headers:
       Authorization: !secret wmt_authorization
 
+  wmt_poll:
+    url: "http://127.0.0.1:18081/api/v1/hidroluz/poll"
+    method: POST
+    headers:
+      Authorization: !secret wmt_authorization
+
 script:
+  wmt_poll:
+    alias: Water meter - request Hidroluz poll
+    mode: single
+    sequence:
+      - action: rest_command.wmt_poll
+        response_variable: poll
+        continue_on_error: true
+      - action: persistent_notification.create
+        data:
+          title: Water meter
+          notification_id: wmt_poll
+          message: >-
+            {% if poll is not defined %}
+              Could not confirm the request. Check diagnostics before retrying.
+            {% elif poll.status == 202 %}
+              Request accepted. Check the last attempt and status after the next MQTT update.
+            {% elif poll.status == 409 %}
+              {{ 'Polling is disabled.' if poll.content.detail == 'hidroluz_disabled'
+                 else 'A poll is already queued or running.' }}
+            {% else %}
+              Request rejected (HTTP {{ poll.status }}).
+            {% endif %}
   wmt_now:
     alias: Water meter - use current time
     sequence:

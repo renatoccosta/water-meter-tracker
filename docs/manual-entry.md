@@ -50,7 +50,7 @@ fields. Limit access to trusted operators and avoid concurrent edits. Hiding a
 dashboard is not access control.
 
 1. Check the installation ID with `GET /api/v1/meters?unit=demo` (replace demo).
-   In **all four** package URLs replace port 18081, host and meter ID 1 as needed.
+   In **all five** package URLs replace port 18081, host and meter ID 1 as needed.
    Production Compose defaults to 8080. Loopback works from HA using host networking
    on the Docker host, not from an independent bridge container. Use a protected
    route in that case. Never expose an unencrypted token over an untrusted network.
@@ -88,8 +88,8 @@ lovelace:
 
 Alternatively, omit the Lovelace section and paste dashboard.yaml as a manual card
 in an existing dashboard. Validate configuration before loading. Schedule a restart
-if REST commands are not yet loaded. Verify the four `rest_command.wmt_*` actions,
-two scripts and three helpers. Try **List IDs** first; an empty list is normal
+if REST commands are not yet loaded. Verify the five `rest_command.wmt_*` actions,
+three scripts and three helpers. The optional poll action requires [0.2.0 diagnostics](diagnostics.md). Try **List IDs** first; an empty list is normal
 when there are only historical or provider readings.
 
 ### Using the form

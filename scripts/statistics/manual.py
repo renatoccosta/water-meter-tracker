@@ -28,6 +28,8 @@ async def check_dashboard() -> None:
             assert (await ws.receive_json())["type"] == "auth_ok"
             await ws.send_json({"id": 1, "type": "lovelace/config", "url_path": "water-meter"})
             config = (await ws.receive_json())["result"]
+            diagnostics = config["views"][1]["cards"][0]["cards"]
+            assert diagnostics[2]["tap_action"]["perform_action"] == "script.wmt_poll"
             cards = config["views"][0]["cards"][0]["cards"]
             buttons = [button for card in cards for button in card.get("cards", [])]
             actions = [button["tap_action"] for button in buttons]
@@ -47,6 +49,11 @@ tracker.post(
     json={"unit": "lab", "serial": "sample", "installed": "2023-01-01T00:00:00Z"},
     timeout=5,
 ).raise_for_status()
+action("script/wmt_poll")
+poll = ha.post(
+    "http://127.0.0.1:8123/api/services/rest_command/wmt_poll?return_response", json={}, timeout=10
+).json()["service_response"]
+assert poll["status"] == 409 and poll["content"]["detail"] == "hidroluz_disabled"
 action("script/wmt_now")
 helper = ha.get("http://127.0.0.1:8123/api/states/input_datetime.wmt_measured", timeout=5)
 assert abs(helper.json()["attributes"]["timestamp"] - time()) < 15

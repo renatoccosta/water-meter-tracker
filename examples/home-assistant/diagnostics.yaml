@@ -1,0 +1,41 @@
+# Dashboard card. Adjust MQTT entity IDs to match the local registry.
+type: vertical-stack
+cards:
+  - type: entities
+    title: Service
+    entities:
+      - sensor.water_meter_tracker_service_status
+      - sensor.water_meter_tracker_version
+      - sensor.water_meter_tracker_started
+      - sensor.water_meter_tracker_reading_age
+      - binary_sensor.water_meter_tracker_reading_stale
+      - binary_sensor.water_meter_tracker_continuous_flow_reported
+  - type: entities
+    title: Hidroluz
+    entities:
+      - sensor.water_meter_tracker_hidroluz_status
+      - sensor.water_meter_tracker_hidroluz_last_attempt
+      - sensor.water_meter_tracker_hidroluz_last_success
+      - sensor.water_meter_tracker_hidroluz_next_poll
+      - sensor.water_meter_tracker_hidroluz_retry
+      - sensor.water_meter_tracker_hidroluz_last_import
+      - sensor.water_meter_tracker_hidroluz_readings_added
+      - sensor.water_meter_tracker_hidroluz_conflicts
+      - sensor.water_meter_tracker_hidroluz_consecutive_failures
+      - sensor.water_meter_tracker_hidroluz_last_error
+  - type: button
+    name: Check Hidroluz now
+    icon: mdi:cloud-sync
+    tap_action:
+      action: perform-action
+      perform_action: script.wmt_poll
+      confirmation:
+        text: Contact Hidroluz and import any new eligible readings?
+  - type: entities
+    title: Home Assistant statistics
+    entities:
+      - sensor.water_meter_tracker_statistics_status
+      - sensor.water_meter_tracker_statistics_last_success
+      - sensor.water_meter_tracker_statistics_verified_hour
+      - sensor.water_meter_tracker_statistics_consecutive_failures
+      - sensor.water_meter_tracker_statistics_last_error

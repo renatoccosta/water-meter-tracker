@@ -4,12 +4,13 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from secrets import compare_digest
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from .config import Settings
+from .diagnostics import Diagnostics
 from .domain import Meter, Reading, Source
 from .services import Record, Tracker
 
@@ -135,3 +136,20 @@ def correct(
 def delete(meter_id: Identifier, revision_id: Identifier, tracker: Service) -> Result:
     manual(tracker, meter_id, revision_id)
     return result(tracker.delete(revision_id))
+
+
+@router.get("/diagnostics")
+def diagnostics(request: Request, tracker: Service) -> dict[str, Any]:
+    diag: Diagnostics = request.app.state.diagnostics
+    return diag.snapshot()
+
+
+@router.post("/hidroluz/poll", status_code=202)
+async def poll_hidroluz(request: Request, tracker: Service) -> dict[str, str]:
+    diag: Diagnostics = request.app.state.diagnostics
+    if not diag.settings.hidroluz_enabled:
+        raise HTTPException(409, "hidroluz_disabled")
+    if diag.request.is_set():
+        raise HTTPException(409, "poll_in_progress")
+    diag.request.set()
+    return {"status": "accepted"}

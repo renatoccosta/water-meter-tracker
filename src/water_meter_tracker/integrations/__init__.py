@@ -7,16 +7,21 @@ from contextlib import asynccontextmanager
 from threading import Event
 
 from ..config import Settings
+from ..diagnostics import Diagnostics
 from ..services import Tracker
 from . import hidroluz, home_assistant, mqtt
 
 
-async def _statistics(tracker: Tracker, settings: Settings) -> None:
+async def _statistics(tracker: Tracker, settings: Settings, diag: Diagnostics) -> None:
     delay = 1
     while True:
         try:
-            await home_assistant.synchronize(tracker, settings)
+            diag.start("home_assistant")
+            hour = await home_assistant.synchronize(tracker, settings)
+            await asyncio.to_thread(diag.finish, "home_assistant", verified=hour)
         except Exception as error:
+            code = "authentication_failed" if isinstance(error, PermissionError) else "sync_failed"
+            await asyncio.to_thread(diag.finish, "home_assistant", code)
             logging.getLogger(__name__).warning(
                 "Statistics retry in %ss (%s)", delay, type(error).__name__
             )
@@ -28,19 +33,22 @@ async def _statistics(tracker: Tracker, settings: Settings) -> None:
 
 
 @asynccontextmanager
-async def workers(tracker: Tracker, settings: Settings) -> AsyncGenerator[None]:
+async def workers(tracker: Tracker, settings: Settings) -> AsyncGenerator[Diagnostics]:
+    diag = await asyncio.to_thread(Diagnostics, tracker, settings)
     stop = Event()
     async with asyncio.TaskGroup() as tasks:
         if settings.mqtt_enabled:
-            tasks.create_task(asyncio.to_thread(mqtt.run, tracker, settings, stop))
+            tasks.create_task(asyncio.to_thread(mqtt.run, tracker, settings, stop, diag))
         provider = (
-            tasks.create_task(hidroluz.run(tracker, settings))
+            tasks.create_task(hidroluz.run(tracker, settings, diag))
             if settings.hidroluz_enabled
             else None
         )
-        stats = tasks.create_task(_statistics(tracker, settings)) if settings.ha_enabled else None
+        stats = (
+            tasks.create_task(_statistics(tracker, settings, diag)) if settings.ha_enabled else None
+        )
         try:
-            yield
+            yield diag
         finally:
             stop.set()
             if provider:

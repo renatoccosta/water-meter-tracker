@@ -21,7 +21,8 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None]:
     engine = await to_thread(open_database, path)
     try:
         application.state.tracker = Tracker(engine)
-        async with workers(application.state.tracker, application.state.settings):
+        async with workers(application.state.tracker, application.state.settings) as diagnostics:
+            application.state.diagnostics = diagnostics
             yield
     finally:
         await to_thread(engine.dispose)

@@ -3,7 +3,11 @@ set -eu
 cd "$(dirname "$0")"
 package=""
 card=""
+diagnostics=""
+alerts=""
 if [ "${1:-}" = manual ]; then
+    diagnostics=$(cat ../../examples/home-assistant/diagnostics.yaml)
+    alerts=$(cat ../../examples/home-assistant/alerts.yaml)
     card=$(cat ../../examples/home-assistant/dashboard.yaml)
     package=$(cat ../../examples/home-assistant/water_meter.yaml)
 fi
@@ -32,6 +36,8 @@ CONFIG
 if [ -n "$2" ]; then
     printf "%s\n" "$2" >water_meter.yaml
     printf "%s\n" "$3" >card.yaml
+    printf "%s\n" "$4" >diagnostics.yaml
+    printf "%s\n" "$5" >alerts.yaml
     cat >>configuration.yaml <<CONFIG
 lovelace:
   dashboards:
@@ -45,12 +51,15 @@ views:
   - title: Water
     cards:
       - !include card.yaml
+  - title: Diagnostics
+    cards:
+      - !include diagnostics.yaml
 CONFIG
     echo "wmt_authorization: Bearer disposable-lab-only" >secrets.yaml
-    sed -i "/^homeassistant:/a\  packages:\n    water_meter: !include water_meter.yaml" configuration.yaml
+    sed -i "/^homeassistant:/a\  packages:\n    water_meter: !include water_meter.yaml\n    alerts: !include alerts.yaml" configuration.yaml
 fi
 mkdir -p custom_components/lab
 echo "{\"domain\":\"lab\",\"name\":\"Disposable lab\",\"version\":\"1.0.0\",\"codeowners\":[],\"documentation\":\"https://example.org/\"}" > custom_components/lab/manifest.json
 printf "%s\\n" "$1" >custom_components/lab/__init__.py
 exec python -m homeassistant --config /config --skip-pip
-' lab "$(cat lab.py)" "$package" "$card"
+' lab "$(cat lab.py)" "$package" "$card" "$diagnostics" "$alerts"

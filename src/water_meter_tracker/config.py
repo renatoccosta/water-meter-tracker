@@ -1,6 +1,7 @@
 import re
 from typing import Self
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,7 +20,8 @@ class Settings(BaseSettings):
     sync_seconds: int = Field(default=60, ge=5, le=86400)
     hidroluz_enabled: bool = False
     hidroluz_credentials_file: str = "/run/secrets/hidroluz.json"
-    hidroluz_interval_seconds: int = Field(default=86400, ge=3600)
+    hidroluz_schedule: str = Field(default="08:00", pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+    reading_stale_days: int = Field(default=35, ge=1, le=36500)
     ha_enabled: bool = False
     ha_url: str = ""
     ha_credentials_file: str = ""
@@ -35,6 +37,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_integrations(self) -> Self:
+        try:
+            ZoneInfo(self.timezone)
+        except ZoneInfoNotFoundError as error:
+            raise ValueError("Invalid timezone") from error
         if self.ha_enabled or self.mqtt_enabled or self.hidroluz_enabled:
             if not self.unit.strip() or not self.channel.strip():
                 raise ValueError("Select a unit and channel")
