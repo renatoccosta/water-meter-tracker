@@ -111,3 +111,26 @@ a backup job. Protect credentials separately from ordinary database archives.
    Reconcile later readings before resuming sync. Restore the old Energy selection
    if needed and verify external hours already published after the snapshot:
    restoring SQLite alone does not undo remote changes. Never use `down -v`.
+
+## Legacy Home Assistant resources
+
+After a cutover, inventory Energy preferences, entity and statistics registries,
+template inputs, automations, scripts and dashboard cards. Search for explicit
+references as well as related entities: template dependencies may not appear in
+the related-items view. Check external consumers separately.
+
+- Keep the active MQTT sensors, manual-entry helpers, scripts, REST commands
+  and production statistic. Confirm only one source covers each usage period.
+- Treat a legacy manual input and its derived template sensor as a pair. If
+  approved, disable the template first and retain the input for rollback.
+  Do not purge either historical usage or cost statistics.
+- An old generated cost entity may become unavailable after removing pricing.
+  Keep tariff settings until the pricing migration is decided. Switching
+  consumption sources does not transfer costs.
+- A stopped development instance does not remove its statistics. Leaving an
+  unselected series in place does not add it to Energy. Check other uses of
+  any third-party import integration before disabling it; Tracker uses native
+  WebSocket imports.
+- Before changes, preserve settings and IDs. After each change check the
+  dashboard, MQTT availability and Energy selection. To roll back, restore
+  dependencies first, then the dependent sensor and previous pricing preferences.

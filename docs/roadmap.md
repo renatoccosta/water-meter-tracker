@@ -10,7 +10,7 @@
 7. **First release** — [0.1.0 published](release.md) and deployed. Native checks and image scans passed on AMD64 and ARM64.
    - **7.1 Operational verification** — completed. A real manual reading matched SQLite, REST, retained MQTT, HA sensors and hourly statistics. Correction and deletion verified in isolation.
    - **7.2 Documentation and public examples** — completed. See [operations](operations.md) and [manual entry](manual-entry.md).
-   - **7.3 Legacy HA inventory** — pending. Identify remaining helpers, automations, cards and development statistics before any cleanup. Preserve prior history and rollback options.
+   - **7.3 Legacy HA inventory** — completed. Legacy manual input, its template sensor, tariff helper, old cost entity, import integration and development statistics were identified. The legacy template was disabled and the unselected development series cleared. The optional importer was confirmed inactive after restarting Home Assistant. Original usage and cost statistics were retained. See [retirement and rollback](operations.md#legacy-home-assistant-resources).
 8. **Diagnostics** — planned provider and statistics status, last successful runs, failures and stale-reading indicators.
 9. **Tariffs and costs** — planned tariff history, estimates versus invoices, external cost statistics and Energy validation.
 
