@@ -5,6 +5,13 @@
 2. **Core** — completed. See the [data model](data-model.md) and [ADR 0008](decisions/0008-reconciliation.md).
 3. **HA integration** — completed. MQTT entities and the development statistic were visually confirmed in Home Assistant. See [outputs and verification](integrations.md) and [ADR 0009](decisions/0009-delivery.md).
 4. **Manual entry** — completed. See [REST and Home Assistant examples](manual-entry.md).
-5. **History** — offline import and reconciliation implemented with a tested physical baseline. [Energy handoff](history.md) awaits independent source validation and an approved cutover.
-6. **Hidroluz** — [polling adapter](hidroluz.md) implemented and checked offline. Live login, serial binding and replay verified with disposable storage.
-7. **First release** — [0.1.0 published](release.md). Native checks and published image scans passed for AMD64 and ARM64. Production rollout and Energy cutover remain pending separate approval.
+5. **History** — completed. Archive totals and physical handoff verified. [Energy cutover](history.md) confirmed visually without automated pricing; prior statistics retained.
+6. **Hidroluz** — [adapter](hidroluz.md) deployed. Login, automatic serial binding and replay verified. Follow up when the provider publishes a new eligible reading.
+7. **First release** — [0.1.0 published](release.md) and deployed. Native checks and image scans passed on AMD64 and ARM64.
+   - **7.1 Operational verification** — completed. A real manual reading matched SQLite, REST, retained MQTT, HA sensors and hourly statistics. Correction and deletion verified in isolation.
+   - **7.2 Documentation and public examples** — completed. See [operations](operations.md) and [manual entry](manual-entry.md).
+   - **7.3 Legacy HA inventory** — pending. Identify remaining helpers, automations, cards and development statistics before any cleanup. Preserve prior history and rollback options.
+8. **Diagnostics** — planned provider and statistics status, last successful runs, failures and stale-reading indicators.
+9. **Tariffs and costs** — planned tariff history, estimates versus invoices, external cost statistics and Energy validation.
+
+Backup scheduling and retention belong to independent infrastructure, not the application.

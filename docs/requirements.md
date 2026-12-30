@@ -21,3 +21,12 @@ The [core](data-model.md) covers installation boundaries, separate unit and chan
 ## Stage 5 verification
 
 [Offline migration](history.md) checks complete hourly exports and supports transactional physical backfills. Reconcile monthly and annual totals before authorizing an Energy source change.
+
+## Operational acceptance
+
+Verify manual entry across SQLite, REST, retained MQTT, HA sensors and hourly
+statistics. Test correction and deletion with synthetic data. Keep previous
+Energy statistics available for rollback. External backup infrastructure owns
+scheduling and retention; operators must verify consistent restores before
+upgrades. See [operations](operations.md). Integration diagnostics and tariff
+support are separate future stages, not guarantees of the health endpoint.

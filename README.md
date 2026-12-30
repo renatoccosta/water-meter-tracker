@@ -4,9 +4,23 @@ Self-hosted residential water meter tracking for homes with occasional readings.
 
 **[Release 0.1.0](https://github.com/renatoccosta/water-meter-tracker/releases/tag/v0.1.0)** — Linux ARM64 and AMD64. Set `WMT_IMAGE=ghcr.io/renatoccosta/water-meter-tracker:0.1.0` for production Compose. See the [release checklist](docs/release.md) before deployment.
 
-**Stage 2** stores meter installations and versioned readings in SQLite. The [core](docs/data-model.md) rebuilds consumption intervals and hourly totals. Startup applies migrations. The [manual REST API and Home Assistant examples](docs/manual-entry.md) require a dedicated application token. Health checks remain public. [Stage 3 outputs](docs/integrations.md) provide optional MQTT Discovery and verified Home Assistant statistics synchronization. Both are disabled by default.
+## Operator guides
 
-**Stage 1** verified native external statistics in a disposable Home Assistant instance. See the [experiment](docs/statistics-experiment.md) and [ADR 0003](docs/decisions/0003-statistics.md).
+- [Install, monitor, upgrade and recover](docs/operations.md)
+- [Register a meter and set up the Home Assistant dashboard](docs/manual-entry.md)
+- [Configure outputs](docs/integrations.md) and [switch Energy sources](docs/history.md#energy-cutover-checklist)
+
+## Features
+
+Tracker stores meter installations and versioned readings in SQLite. The [core](docs/data-model.md) rebuilds consumption intervals and hourly totals. Startup applies migrations. The [manual REST API and Home Assistant examples](docs/manual-entry.md) require a dedicated application token. Health checks remain public. [HA outputs](docs/integrations.md) provide optional MQTT Discovery and verified Home Assistant statistics synchronization. Both are disabled by default.
+
+We verified native external statistics in a disposable Home Assistant instance. See the [experiment](docs/statistics-experiment.md) and [ADR 0003](docs/decisions/0003-statistics.md).
+
+Tracker supports [offline historical import and verification](docs/history.md) for physical readings and separate hourly consumption exports. No Energy source changes run automatically.
+
+Tracker supports [Hidroluz polling](docs/hidroluz.md) with automatic association for provisional meters, estimated measurement times and conflict reporting. It is disabled by default.
+
+## Development quick start
 
 With Docker Compose, check that local port 18081 is free and run from the repository root.
 
@@ -17,10 +31,6 @@ docker compose -f compose.dev.yaml up --build
 In another terminal run `curl -fsS http://127.0.0.1:18081/health`. Expect HTTP 200 and `{"status":"ok"}`. Ctrl+C stops the foreground development session.
 
 See [development](docs/development.md), [requirements](docs/requirements.md), [architecture](docs/architecture.md), [decisions](docs/decisions/) and [roadmap](docs/roadmap.md).
-
-**Stage 5** adds [offline historical import and verification](docs/history.md) for physical readings and separate hourly consumption exports. No Energy source changes run automatically.
-
-**Stage 6** adds [Hidroluz polling](docs/hidroluz.md) with automatic association for provisional meters, estimated measurement times and conflict reporting. It is disabled by default.
 
 ## License
 

@@ -2,7 +2,9 @@
 set -eu
 cd "$(dirname "$0")"
 package=""
+card=""
 if [ "${1:-}" = manual ]; then
+    card=$(cat ../../examples/home-assistant/dashboard.yaml)
     package=$(cat ../../examples/home-assistant/water_meter.yaml)
 fi
 docker run --rm -d --network "${2:-none}" --user 10001:10001 --cap-drop ALL \
@@ -29,6 +31,21 @@ lab:
 CONFIG
 if [ -n "$2" ]; then
     printf "%s\n" "$2" >water_meter.yaml
+    printf "%s\n" "$3" >card.yaml
+    cat >>configuration.yaml <<CONFIG
+lovelace:
+  dashboards:
+    water-meter:
+      mode: yaml
+      title: Water meter
+      filename: meter.yaml
+CONFIG
+    cat >meter.yaml <<CONFIG
+views:
+  - title: Water
+    cards:
+      - !include card.yaml
+CONFIG
     echo "wmt_authorization: Bearer disposable-lab-only" >secrets.yaml
     sed -i "/^homeassistant:/a\  packages:\n    water_meter: !include water_meter.yaml" configuration.yaml
 fi
@@ -36,4 +53,4 @@ mkdir -p custom_components/lab
 echo "{\"domain\":\"lab\",\"name\":\"Disposable lab\",\"version\":\"1.0.0\",\"codeowners\":[],\"documentation\":\"https://example.org/\"}" > custom_components/lab/manifest.json
 printf "%s\\n" "$1" >custom_components/lab/__init__.py
 exec python -m homeassistant --config /config --skip-pip
-' lab "$(cat lab.py)" "$package"
+' lab "$(cat lab.py)" "$package" "$card"

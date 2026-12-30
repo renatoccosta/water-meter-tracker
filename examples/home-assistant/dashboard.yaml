@@ -1,13 +1,27 @@
 type: vertical-stack
 cards:
   - type: entities
-    title: Water meter
+    title: Latest reading
+    entities:
+      - sensor.water_meter_tracker_meter_reading
+      - sensor.water_meter_tracker_last_measurement
+      - sensor.water_meter_tracker_reading_source
+  - type: markdown
+    content: Enter the full register in m³, not the usage. Choose Now or set the actual local measurement time. Check notifications for results.
+  - type: entities
+    title: Manual reading
     entities:
       - input_text.wmt_volume
       - input_datetime.wmt_measured
-      - input_text.wmt_revision
+
   - type: horizontal-stack
     cards:
+      - type: button
+        name: Now
+        icon: mdi:clock-outline
+        tap_action:
+          action: perform-action
+          perform_action: script.wmt_now
       - type: button
         name: Register
         icon: mdi:water-plus
@@ -16,6 +30,23 @@ cards:
           perform_action: script.wmt_submit
           data:
             operation: create
+          confirmation:
+            text: Register this reading at the selected time?
+  - type: markdown
+    content: List the last ten active manual readings in notifications. To correct one, enter its ID and the replacement reading and time above. Delete uses only the ID.
+  - type: entities
+    entities:
+      - input_text.wmt_revision
+  - type: horizontal-stack
+    cards:
+      - type: button
+        name: List IDs
+        icon: mdi:history
+        tap_action:
+          action: perform-action
+          perform_action: script.wmt_submit
+          data:
+            operation: list
       - type: button
         name: Correct
         icon: mdi:pencil

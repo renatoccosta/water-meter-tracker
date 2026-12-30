@@ -43,11 +43,75 @@ Use the returned revision_id for each subsequent edit. Each result includes prio
 
 ## Home Assistant example
 
-1. Review [the package](../examples/home-assistant/water_meter.yaml). Replace the three URLs with an address reachable from HA and the intended meter ID. Loopback in separate containers normally points to different hosts. The supplied URLs work in the shared network namespace of the test lab. Compose binds to host loopback by default.
-2. In the intended HA configuration, define `wmt_authorization: "Bearer <application-token>"` in secrets.yaml. Keep the actual token out of this repository.
-3. Load the file as a Home Assistant package, for example under `homeassistant.packages.water_meter` with `!include water_meter.yaml`. Merge with existing configuration. Validate before applying any changes.
-4. Paste [the card YAML](../examples/home-assistant/dashboard.yaml) into a manual dashboard card. Set the local date and time and enter a reading with a comma or point. Register sends the measurement. Check the persistent notification for the revision ID. For Correct or Delete, enter the current revision ID and confirm. The sample targets one meter. Use the API to browse past revisions.
+Use the [package](../examples/home-assistant/water_meter.yaml) and the
+[dashboard card](../examples/home-assistant/dashboard.yaml) from the same revision.
+This is a **single-meter** form. Helpers are shared by all users, not private browser
+fields. Limit access to trusted operators and avoid concurrent edits. Hiding a
+dashboard is not access control.
+
+1. Check the installation ID with `GET /api/v1/meters?unit=demo` (replace demo).
+   In **all four** package URLs replace port 18081, host and meter ID 1 as needed.
+   Production Compose defaults to 8080. Loopback works from HA using host networking
+   on the Docker host, not from an independent bridge container. Use a protected
+   route in that case. Never expose an unencrypted token over an untrusted network.
+2. Copy the two YAML examples into a private `wmt/` directory under HA configuration.
+   Set `wmt_authorization: "Bearer <application-token>"` in HA's secrets.yaml, not in
+   the card. This is the Tracker API token, **not** the HA WebSocket token.
+3. For MQTT users, replace the three sensor IDs with the actual Discovery entity IDs.
+   If MQTT is disabled, remove the first entities card. REST works independently.
+4. For a sidebar dashboard, create `wmt/panel.yaml`:
+
+```yaml
+views:
+  - title: Water
+    path: readings
+    cards:
+      - !include dashboard.yaml
+```
+
+Merge these keys into HA's configuration.yaml without duplicating existing sections:
+
+```yaml
+homeassistant:
+  packages:
+    water_meter: !include wmt/water_meter.yaml
+
+lovelace:
+  dashboards:
+    water-meter:
+      mode: yaml
+      title: Water meter
+      icon: mdi:water
+      show_in_sidebar: true
+      filename: wmt/panel.yaml
+```
+
+Alternatively, omit the Lovelace section and paste dashboard.yaml as a manual card
+in an existing dashboard. Validate configuration before loading. Schedule a restart
+if REST commands are not yet loaded. Verify the four `rest_command.wmt_*` actions,
+two scripts and three helpers. Try **List IDs** first; an empty list is normal
+when there are only historical or provider readings.
+
+### Using the form
+
+- Enter the physical register in m³, not usage. Use a point or comma and up to
+  six fractional digits. **Now** sets the time without saving. For a backdated
+  entry, select the actual date and time in HA's local timezone instead.
+- **Register** asks for confirmation. Read the persistent notification for the
+  revision ID and outcome. Check existing readings after a timeout before retrying.
+- **List IDs** shows the ten most recent active manual readings by measurement
+  time. For older entries use the current observations endpoint, not a superseded ID.
+- **Correct** uses the selected ID and both replacement fields. **Delete** uses
+  only the ID. Confirm the action and refresh IDs before another edit. Neither
+  operation is available for provider or historical readings.
+- A backdated entry can change hourly totals without changing the latest MQTT
+  reading. Allow time for asynchronous delivery before checking Energy.
 
 ## Verification
 
-Run `docker build --target checks .` and optionally `sh scripts/statistics/manual.sh`. The latter creates an internal isolated Docker network for HA multicast initialization, runs the actual helpers and script against a temporary SQLite database, then removes its containers and network. It needs Docker support for isolated bridge gateway mode. The dashboard card is an example and is not installed by the script.
+Run `docker build --target checks .` and `sh scripts/statistics/manual.sh`.
+The latter requires isolated bridge gateway support. It creates a disposable
+network, HA instance and API with synthetic credentials and temporary SQLite.
+It checks the loaded card configuration, current time, listing, registration,
+local-to-UTC conversion, correction, replay and deletion. It does not render a
+browser or test live MQTT sensors. The lab removes its own containers and network.
