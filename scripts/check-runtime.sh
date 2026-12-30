@@ -29,6 +29,10 @@ for attempt in range(30):
         time.sleep(1)
 with sqlite3.connect("file:/data/water.sqlite3?mode=ro", uri=True) as db:
     assert db.execute("SELECT version_num FROM alembic_version").fetchone()
+    # The SQLite security review assumes no FTS5 indexes exist.
+    assert not db.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type='table' AND lower(sql) LIKE '%fts5%'"
+    ).fetchone(), "Reassess SQLite FTS5 vulnerabilities before adding full-text search"
 try:
     urlopen(base + "/api/v1/meters", timeout=2)
 except HTTPError as exc:

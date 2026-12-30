@@ -10,6 +10,7 @@ CVE-2026-146838 libc-bin 2.41-12+deb13u6
 CVE-2026-146838 libc6 2.41-12+deb13u6
 CVE-2026-154739 libsqlite3-0 3.46.1-7+deb13u2
 CVE-2026-154740 libsqlite3-0 3.46.1-7+deb13u2
+CVE-2026-159452 libsqlite3-0 3.46.1-7+deb13u2
 CVE-2026-16742 libsystemd0 257.13-1~deb13u1
 CVE-2026-16742 libudev1 257.13-1~deb13u1
 CVE-2026-54369 libacl1 2.3.2-2+b1

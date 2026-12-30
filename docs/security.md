@@ -1,4 +1,4 @@
-# Runtime security review — 2026-12-29
+# Runtime security review — 2026-12-30
 
 ## Trust boundary
 
@@ -20,7 +20,7 @@ failed deliveries and authentication errors. Host resource exhaustion remains po
 
 ## Triage
 
-All 16 high IDs were open for Trixie in the [Debian tracker](https://security-tracker.debian.org/tracker/data/json).
+All 17 high IDs were open for Trixie in the [Debian tracker](https://security-tracker.debian.org/tracker/data/json).
 Trivy reported no fixed versions. These are **not fixes**: no affected path was
 identified under the assumptions above. Reassess if those assumptions or features
 change. The table groups identical decisions; every ID is individually scoped to
@@ -32,6 +32,7 @@ reviewed binary versions in [the scan baseline](../scripts/reviewed-high.txt).
 | [CVE-2026-119374](https://security-tracker.debian.org/tracker/CVE-2026-119374) | FTS5 secure deletion, memory corruption | No FTS indexes; only restore trusted databases. |
 | [CVE-2026-154739](https://security-tracker.debian.org/tracker/CVE-2026-154739) | FTS5 NEAR query, memory corruption | No full-text query interface. |
 | [CVE-2026-154740](https://security-tracker.debian.org/tracker/CVE-2026-154740) | FTS5 merge, memory corruption | No full-text index maintenance. |
+| [CVE-2026-159452](https://security-tracker.debian.org/tracker/CVE-2026-159452) | Malformed SQLite FTS5 index and column-filtered MATCH | No MATCH queries in services. The runtime smoke test checks the migrated schema for FTS5 tables. |
 | [CVE-2026-119379](https://security-tracker.debian.org/tracker/CVE-2026-119379) | SQLite session changeset processing, memory corruption | Imports parse rows, never SQLite changesets. |
 | [CVE-2026-119586](https://security-tracker.debian.org/tracker/CVE-2026-119586) | SQLite shell recovery, command execution | No SQLite shell in runtime or recovery invocation. |
 | [CVE-2026-146838](https://security-tracker.debian.org/tracker/CVE-2026-146838) | glibc CP1255 wide character conversion, memory corruption | Image uses C.UTF-8; no application locale switching. |
