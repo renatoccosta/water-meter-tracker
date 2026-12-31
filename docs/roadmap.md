@@ -22,7 +22,13 @@
    - **9.3** [Marginal estimates](billing.md) complete in development.
    - **9.4** [Cycle reconciliation](billing.md#cycle-reconciliation-94) complete in development.
    - **9.5** [Hidroluz individual charges](hidroluz.md) complete in development.
-   - **9.6–9.7** Management API, HA dashboard and external cost statistics.
+   - **9.6** [REST-first financial management](decisions/0015-interface-api.md), planned:
+     - **9.6.1** [Financial REST API](billing-api.md) complete in development; tested independently of HA.
+     - **9.6.2** MQTT Discovery for financial snapshots without automatic cost statistics.
+     - **9.6.3–5** Costs, Invoicing and Tariffs tabs. Provider autofill with explicit confirmation; two-tier HA editor, variable tiers in REST.
+     - **9.6.6** Notify on new provider charges, invoice discrepancies, missing tariffs and tier changes. Pending invoice reminders off by default.
+     - **9.6.7** Isolated HA and MQTT verification.
+   - **9.7** External cost statistics.
    - **9.8–9.9** Historical reconciliation, controlled Energy cutover and release.
 
 Backup scheduling and retention belong to independent infrastructure, not the application.

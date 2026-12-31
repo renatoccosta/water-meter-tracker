@@ -6,7 +6,7 @@ Self-hosted residential water meter tracking for homes with occasional readings.
 
 **New in 0.2.0:** [diagnostics, scheduled and manual provider checks, and HA alerts](docs/diagnostics.md). Use examples matching your installed version.
 
-**Development only:** [Billing storage](docs/data-model.md#billing) is not in 0.2.0. [Cycle estimates and reconciliation](docs/billing.md) are available internally. [Hidroluz](docs/hidroluz.md) imports individual charges; no cost export yet.
+**Development only:** [Billing storage](docs/data-model.md#billing) is not in 0.2.0. [Financial REST API](docs/billing-api.md) supports estimates and reconciliation. [Hidroluz](docs/hidroluz.md) imports individual charges; no cost export yet.
 
 ## Operator guides
 

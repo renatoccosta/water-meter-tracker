@@ -54,6 +54,27 @@ class BillingStore:
         with self.engine.connect() as db:
             return self._tariff(db, day)
 
+    def tariffs(self) -> list[Tariff]:
+        with self.engine.connect() as db:
+            dates = (
+                db.exec_driver_sql(
+                    "SELECT effective FROM tariffs WHERE unit=? AND channel=? ORDER BY effective",
+                    self.stream,
+                )
+                .scalars()
+                .all()
+            )
+            return [t for day in dates if (t := self._tariff(db, date.fromisoformat(day)))]
+
+    def invoices(self) -> list[Charge]:
+        with self.engine.connect() as db:
+            rows = db.exec_driver_sql(
+                """SELECT * FROM charges WHERE unit=? AND channel=? AND source=?
+                ORDER BY reference, revision""",
+                (*self.stream, CostSource.INVOICE.value),
+            )
+            return [_charge(row) for row in rows.mappings()]
+
     def add_tariff(self, tariff: Tariff) -> None:
         with self._write() as db:
             old = self._tariff(db, tariff.effective)
@@ -191,6 +212,9 @@ class BillingStore:
         cycle = self.cycles().get(cycle_id)
         if cycle is None:
             raise ValueError("unknown_cycle")
+        return self.estimate_period(cycle, zone)
+
+    def estimate_period(self, cycle: Cycle, zone: ZoneInfo) -> Estimate:
         tariff = self.tariff_at(cycle.start)
         if tariff is None:
             raise ValueError("missing_tariff")

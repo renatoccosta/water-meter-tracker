@@ -103,3 +103,66 @@ def test_manual_boundaries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
             assert (await http.get("/health")).status_code == 200
 
     asyncio.run(exercise())
+
+
+def test_financial_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from water_meter_tracker.billing import Charge, CostSource
+    from water_meter_tracker.billing_store import BillingStore
+
+    async def exercise() -> None:
+        async with client(tmp_path, monkeypatch) as http:
+            root = "/api/v1/billing"
+            monkeypatch.setattr(app.state.settings, "unit", "sample")
+            assert (
+                await http.get(root + "/summary", headers={"Authorization": "bad"})
+            ).status_code == 401
+            assert (await http.get(root + "/summary")).json()["current_error"] == "missing_cycle"
+            await http.post(METERS, json=INSTALL)
+            for day, value in [(1, "1"), (2, "3"), (3, "4")]:
+                assert (
+                    await http.post(
+                        READINGS, json={"measured": f"2024-02-0{day}T12:00:00Z", "volume": value}
+                    )
+                ).status_code == 201
+            plan = {
+                "name": "test",
+                "effective": "2024-01-01",
+                "fixed_cents": 50,
+                "tiers": [{"upper_m3": v, "rate_brl": "1.2345"} for v in ("2", "4", None)],
+            }
+            assert (await http.post(root + "/tariffs", json=plan)).json() == plan
+            assert (await http.get(root + "/tariffs")).json() == [plan]
+            assert (
+                await http.post(root + "/tariffs", json={**plan, "fixed_cents": 1})
+            ).status_code == 409
+            cycle = {"start": "2024-02-01", "end": "2024-02-02"}
+            row = (await http.post(root + "/cycles", json=cycle)).json()
+            assert row["id"] == 1 and row["amount_cents"] == 297
+            assert (await http.get(root + "/cycles")).json() == [row]
+            assert (await http.get(root + "/pending")).json()["awaiting_invoice"] == [1]
+            assert (await http.get(root + "/cycles/1/preview")).status_code == 404
+            store = BillingStore(app.state.tracker.engine, "sample", "main")
+            store.record(Charge(CostSource.PROVIDER, "demo", 1, 300, 1))
+            store.record(Charge(CostSource.PROVIDER, "demo", 2, 305, 1))
+            assert (await http.get(root + "/cycles/1/preview")).json()["amount_cents"] == 305
+            history = await http.get(root + "/providers/history", params={"reference": "demo"})
+            assert [v["amount_cents"] for v in history.json()] == [300, 305]
+            url = root + "/invoices"
+            assert (await http.get(url)).json() == []
+            invoice = {"reference": "bill", "cycle_id": 1, "amount_cents": 305}
+            assert (await http.post(url, json=invoice)).status_code == 200
+            assert (await http.post(url, json=invoice)).status_code == 200
+            invoice["amount_cents"] = 0
+            assert (await http.post(url, json=invoice)).status_code == 409
+            assert (await http.put(url + "/2", json=invoice)).status_code == 200
+            assert len((await http.get(url)).json()) == 2
+            assert (await http.get(root + "/cycles/1")).json()["amount_cents"] == 0
+            result = (await http.get(root + "/summary")).json()
+            assert result["discrepancies"] == [1] and not result["awaiting_invoice"]
+            assert result["current"]["amount_cents"] == 173
+            assert result["tier"] == 1 and Decimal(result["remaining_m3"]) == 1
+            assert (await http.get(url + "?unit=other")).json() == []
+            assert (await http.post(url + "?unit=other", json=invoice)).status_code == 404
+            assert (await http.post(url, json={**invoice, "amount_cents": 1.2})).status_code == 422
+
+    asyncio.run(exercise())

@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .api import router
+from .billing_api import router as billing_router
 from .config import Settings
 from .domain import Conflict
 from .integrations import workers
@@ -44,7 +45,7 @@ async def conflict(request: Request, error: Conflict) -> JSONResponse:
 
 @app.exception_handler(LookupError)
 async def missing(request: Request, error: LookupError) -> JSONResponse:
-    if str(error) not in {"unknown_revision", "unknown_meter"}:
+    if str(error) not in {"unknown_revision", "unknown_meter", "unknown_cycle"}:
         raise error
     return JSONResponse({"detail": str(error)}, status_code=404)
 
@@ -61,3 +62,4 @@ async def invalid_value(request: Request, error: ValueError) -> JSONResponse:
 
 
 app.include_router(router)
+app.include_router(billing_router)

@@ -4,6 +4,7 @@ Stage 0 requires an isolated container and a credential-free GET /health returni
 
 - Manage multiple residences, units and meters with physical identifiers, installation and retirement dates. Keep histories separate and retain continuity across explicit meter replacements and resets.
 - Combine manual, historical, provider and device observations. Allow dated entries, corrections and deletion with clear validation outcomes. Begin with Home Assistant helpers, scripts and dashboards calling REST. No standalone frontend is planned initially.
+- Expose all user-facing operations and dashboard data via [versioned REST](decisions/0015-interface-api.md). HA and MQTT must not be required to use the financial API.
 - Detect duplicates, precision conflicts and inconsistent values. Report conflicts and retain source evidence. Reprocessing and synchronization must be idempotent.
 - Reconcile by measurement time. Given 74.224 m³ on Dec 27 and 76.800 m³ on Jan 5, a late Dec 30 observation of 75.000 m³ must split consumption into 0.776 and 1.800 m³, preserving 2.576 m³.
 - Produce rebuildable hourly statistics. Assign each delta to the hour of the ending measurement. Do not interpolate. Correct affected history after edits and recover from interrupted syncs.
