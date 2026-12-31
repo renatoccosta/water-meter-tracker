@@ -19,7 +19,8 @@
 9. **Tariffs and costs** — in development.
    - **9.1** [Billing evidence and open questions](billing.md). [Source priority accepted](decisions/0014-billing.md); provider fields and legacy HA pricing inspected.
    - **9.2** [Billing persistence](data-model.md#billing) complete in development.
-   - **9.3–9.4** Marginal calculations and reconciliation of estimates, provider amounts and invoices.
+   - **9.3** [Marginal estimates](billing.md) complete in development.
+   - **9.4** Reconciliation of estimates, provider amounts and invoices.
    - **9.5–9.7** Hidroluz, management API, HA dashboard and external cost statistics.
    - **9.8–9.9** Historical reconciliation, controlled Energy cutover and release.
 

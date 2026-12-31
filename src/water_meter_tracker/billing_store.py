@@ -2,12 +2,15 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import Connection, Engine
 
 from .billing import Charge, CostSource, Cycle, Tariff, Tier
+from .pricing import Estimate, estimate_cycle
+from .services import Tracker
 
 
 class BillingStore:
@@ -155,3 +158,16 @@ class BillingStore:
                 cycle_id,competence,due,average,recorded) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
                 (*key, charge.revision, *values, datetime.now(UTC).isoformat()),
             )
+
+    def estimate(self, cycle_id: int, zone: ZoneInfo) -> Estimate:
+        """Rebuild on demand, without writing or overwriting financial evidence."""
+        cycle = self.cycles().get(cycle_id)
+        if cycle is None:
+            raise ValueError("unknown_cycle")
+        tariff = self.tariff_at(cycle.start)
+        if tariff is None:
+            raise ValueError("missing_tariff")
+        latest = self.tariff_at(cycle.end - timedelta(days=1))
+        if latest and cycle.start < latest.effective < cycle.end:
+            raise ValueError("mid_cycle_tariff_change")
+        return estimate_cycle(cycle, tariff, Tracker(self.engine).points(*self.stream), zone)

@@ -22,7 +22,7 @@ documents, private rates, amounts and account identifiers outside Git.
   for reconciliation. Support unlinked documents and manual confirmation.
   A provider change need not imply a new tariff or a new physical meter.
 
-## Proposed calculation and acceptance examples
+## Cycle estimates and acceptance examples
 
 Use the approved two-tier statement schedule as the initial configurable
 estimate, not a universal default or a confirmed historical effective date.
@@ -30,7 +30,7 @@ estimate, not a universal default or a confirmed historical effective date.
 Use versioned decimal rates per unit and billing cycle. Within a cycle, charge
 the difference between cumulative tier costs before and after each reading,
 not the first tier on every interval. Recompute affected cycles after edits.
-Keep rounding policy explicit; fractional rounding is not yet confirmed.
+Use exact rational arithmetic and round cumulative BRL cents half up. This is an estimate policy, not a confirmed provider rounding rule.
 
 Synthetic example: BRL 10/m³ through 15 m³ and BRL 22/m³ thereafter.
 At 14 m³ the estimate is BRL 140. At 16 m³ it is BRL 172, so the interval
@@ -58,3 +58,19 @@ the physical replacement date. Keep that date unknown unless supported by eviden
 Confirm tariff effective dates, treatment of mid-cycle changes, fractional
 rounding, billing adjustments and how to associate average charges with cycles.
 Validate hourly cost allocation before enabling Energy export.
+
+## On-demand reconstruction (9.3)
+
+`BillingStore.estimate(cycle_id, zone)` reads current reconciled points without
+writing charges. The last reading on the opening local date is the baseline.
+Include deltas on (start, end], with no interpolation. A missing opening
+reading blocks calculation; a missing closing reading yields a partial estimate
+through the last available point. A closing reading indicates date coverage,
+not invoice confirmation. Reset and replacement baselines add zero usage;
+they do not restart tiers or recover unmeasured consumption.
+
+The opening tariff applies once, including its fixed fee. A version starting
+on the closing date applies to the next cycle. Reject missing rates, changes
+strictly inside the cycle and usage beyond a bounded schedule. Incremental
+costs exclude the fixed fee and telescope to the rounded variable total.
+Corrections are visible on the next call; no stored invoice is changed.

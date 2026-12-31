@@ -1,6 +1,6 @@
 # Requirements
 
-Stage 0 requires an isolated container and a credential-free GET /health returning HTTP 200 and exactly `{"status":"ok"}`. This tests process liveness only. Stage 2 implements local meter and reading operations. Stage 3 adds optional MQTT and WebSocket delivery. Stage 4 supports authenticated manual REST operations and Home Assistant examples. Stage 6 adds optional Hidroluz polling. Billing storage is available in development; calculation is pending.
+Stage 0 requires an isolated container and a credential-free GET /health returning HTTP 200 and exactly `{"status":"ok"}`. This tests process liveness only. Stage 2 implements local meter and reading operations. Stage 3 adds optional MQTT and WebSocket delivery. Stage 4 supports authenticated manual REST operations and Home Assistant examples. Stage 6 adds optional Hidroluz polling. Billing storage and on-demand cycle estimates are available in development.
 
 - Manage multiple residences, units and meters with physical identifiers, installation and retirement dates. Keep histories separate and retain continuity across explicit meter replacements and resets.
 - Combine manual, historical, provider and device observations. Allow dated entries, corrections and deletion with clear validation outcomes. Begin with Home Assistant helpers, scripts and dashboards calling REST. No standalone frontend is planned initially.
