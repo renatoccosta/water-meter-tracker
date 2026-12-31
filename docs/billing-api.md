@@ -150,3 +150,26 @@ are displayed but never truncated for copying; manage them via REST.
 Replaying an identical plan is safe. Different values at an existing effective
 date are rejected. Retroactive versions affect estimates; changes inside a
 cycle require review. No invoice or provider amount is rewritten.
+
+## Financial alerts (development)
+
+Include [billing-alerts.yaml](../examples/home-assistant/billing-alerts.yaml)
+as a separate HA package alongside the updated Costs package. It uses the
+`alerts` attribute of `sensor.wmt_costs`, not a separate login or MQTT topic.
+The API includes cycle IDs for the full closed history, not just the 12 visible
+rows. No document references or amounts appear in persistent notifications.
+
+- New unambiguous provider cycles trigger one notice per refresh, including
+  equal amounts in different cycles. Reloading the same evidence does not.
+- Invoice versus provider discrepancies and missing applicable tariffs
+  produce persistent warnings that clear when resolved.
+- A change between known marginal tiers in the same cycle triggers a notice.
+  Starting a new cycle is not a tier change.
+- The Invoicing tab offers a reminder toggle (off on first install). When
+  enabled it checks immediately and daily at 09:00 HA local time. Edit the
+  time trigger and card label together to change it. Reminders clear when
+  disabled or no closed cycles await an invoice.
+
+The first valid snapshot after startup or unavailability establishes a
+baseline for transitions. Changes between polls or during downtime may not
+produce event notifications. Review the dashboard for the current state.

@@ -1,0 +1,104 @@
+# Install alongside costs-package.yaml. No document identifiers or amounts in notifications.
+input_boolean:
+  wmt_invoice_reminders:
+    name: Lembrar faturas pendentes
+    icon: mdi:bell-clock
+
+automation:
+  - id: wmt_financial_changes
+    alias: Hidrômetro - Avisos financeiros
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.wmt_costs
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.to_state is not none and trigger.to_state.state not in ['unknown','unavailable']
+             and trigger.to_state.attributes.get('alerts') is mapping }}
+    actions:
+      - variables:
+          now_data: "{{ trigger.to_state.attributes.alerts }}"
+          old: >-
+            {{ trigger.from_state.attributes.get('alerts')
+               if trigger.from_state is not none and trigger.from_state.state not in ['unknown','unavailable']
+               else none }}
+      - if: >-
+          {{ old is mapping and
+             now_data.provider_cycles | reject('in', old.provider_cycles) | list | count > 0 }}
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: wmt_provider_charge
+              title: Hidrômetro · Hidroluz
+              message: Nova cobrança individual disponível. Confira o ciclo na aba Faturamento.
+      - if: >-
+          {{ old is mapping and old.cycle_start is not none and old.cycle_start == now_data.cycle_start
+             and old.tier is not none and now_data.tier is not none and old.tier != now_data.tier }}
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: wmt_tier
+              title: Hidrômetro · Faixa tarifária
+              message: "A tarifa marginal mudou da faixa {{ old.tier }} para a faixa {{ now_data.tier }}. Confira a aba Custos."
+        else:
+          - if: "{{ old is mapping and old.cycle_start != now_data.cycle_start }}"
+            then:
+              - action: persistent_notification.dismiss
+                data: {notification_id: wmt_tier}
+      - if: "{{ old is not mapping or old.discrepancies != now_data.discrepancies }}"
+        then:
+          - if: "{{ now_data.discrepancies | count > 0 }}"
+            then:
+              - action: persistent_notification.create
+                data:
+                  notification_id: wmt_discrepancy
+                  title: Hidrômetro · Divergência
+                  message: "Ciclos com diferença entre a fatura e a Hidroluz: {{ now_data.discrepancies | count }}. Confira a aba Faturamento."
+            else:
+              - action: persistent_notification.dismiss
+                data: {notification_id: wmt_discrepancy}
+      - if: "{{ old is not mapping or old.missing_tariff != now_data.missing_tariff }}"
+        then:
+          - if: "{{ now_data.missing_tariff }}"
+            then:
+              - action: persistent_notification.create
+                data:
+                  notification_id: wmt_missing_tariff
+                  title: Hidrômetro · Tarifa ausente
+                  message: Confira a vigência das tarifas na aba Tarifas. Falta uma tarifa aplicável.
+            else:
+              - action: persistent_notification.dismiss
+                data: {notification_id: wmt_missing_tariff}
+
+  - id: wmt_pending_reminder
+    alias: Hidrômetro - Lembrete de faturamento
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.wmt_invoice_reminders
+      - trigger: state
+        entity_id: sensor.wmt_costs
+        attribute: alerts
+      - trigger: time
+        at: "09:00:00"
+        id: daily
+    actions:
+      - variables:
+          data_now: "{{ state_attr('sensor.wmt_costs','alerts') }}"
+      - if: >-
+          {{ not is_state('input_boolean.wmt_invoice_reminders','on') or
+             (has_value('sensor.wmt_costs') and data_now is mapping and not data_now.awaiting_invoice) }}
+        then:
+          - action: persistent_notification.dismiss
+            data: {notification_id: wmt_pending}
+        else:
+          - if: >-
+              {{ has_value('sensor.wmt_costs') and data_now is mapping and data_now.awaiting_invoice | count > 0
+                 and (trigger.id == 'daily' or trigger.entity_id == 'input_boolean.wmt_invoice_reminders') }}
+            then:
+              - action: persistent_notification.create
+                data:
+                  notification_id: wmt_pending
+                  title: Hidrômetro · Faturamento
+                  message: "Ciclos aguardando fatura: {{ data_now.awaiting_invoice | count }}. Confira a aba Faturamento."

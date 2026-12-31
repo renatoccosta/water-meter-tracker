@@ -30,3 +30,4 @@ store.record(Charge(CostSource.PROVIDER, "fixture", 1, 1234, key))
 PY
 docker exec -i "$lab" python - < invoices.py
 docker exec -i "$lab" python - < tariffs.py
+docker exec -i "$lab" python - < billing_alerts.py

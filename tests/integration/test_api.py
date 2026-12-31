@@ -167,6 +167,14 @@ def test_financial_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             assert result["tier"] == 1 and Decimal(result["remaining_m3"]) == 1
             costs = (await http.get(root + "/costs")).json()
             assert costs["current"]["amount_cents"] == 173
+            assert costs["alerts"] == {
+                "provider_cycles": [1],
+                "discrepancies": [1],
+                "awaiting_invoice": [],
+                "missing_tariff": False,
+                "cycle_start": "2024-02-02",
+                "tier": 1,
+            }
             last = costs["history"][0]
             assert last["status"] == "discrepancy" and last["difference_cents"] == -305
             assert last["selected_cents"] == 0 and last["volume_ml"] == 2000000

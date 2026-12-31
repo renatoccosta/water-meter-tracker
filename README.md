@@ -13,6 +13,7 @@ Self-hosted residential water meter tracking for homes with occasional readings.
 - [Costs tab (development)](docs/billing-api.md#home-assistant-costs-tab-development)
 - [Invoicing tab (development)](docs/billing-api.md#home-assistant-invoicing-tab-development)
 - [Tariffs tab (development)](docs/billing-api.md#home-assistant-tariffs-tab-development)
+- [Financial alerts (development)](docs/billing-api.md#financial-alerts-development)
 
 - [Install, monitor, upgrade and recover](docs/operations.md)
 - [Register a meter and set up the Home Assistant dashboard](docs/manual-entry.md)

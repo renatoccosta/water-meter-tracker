@@ -15,3 +15,4 @@ rest:
           - rate_brl
           - remaining_m3
           - history
+          - alerts

@@ -80,3 +80,14 @@ cards:
       {% else %}
       Consulta indisponível.
       {% endif %}
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: input_boolean.wmt_invoice_reminders
+        state_not: ["unknown", "unavailable"]
+    card:
+      type: entities
+      show_header_toggle: false
+      entities:
+        - entity: input_boolean.wmt_invoice_reminders
+          name: Lembrete diário de faturas às 09:00

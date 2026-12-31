@@ -93,6 +93,14 @@ class Billing:
             s.rate_brl,
             s.remaining_m3,
             [cost_row(v) for v in reversed(closed[-12:])],
+            BillingAlerts(
+                [v.id for v in closed if len(v.evidence.providers) == 1],
+                s.discrepancies,
+                s.awaiting_invoice,
+                s.tariff is None or s.current_error == "missing_tariff",
+                s.current.start if s.current else None,
+                s.tier,
+            ),
         )
 
     def _summary(self, closed: list[CycleView]) -> Summary:
@@ -212,6 +220,16 @@ def cost_row(view: CycleView) -> CostRow:
 
 
 @dataclass(frozen=True)
+class BillingAlerts:
+    provider_cycles: list[int]
+    discrepancies: list[int]
+    awaiting_invoice: list[int]
+    missing_tariff: bool
+    cycle_start: date | None
+    tier: int | None
+
+
+@dataclass(frozen=True)
 class Costs:
     as_of: date
     current: OpenEstimate | None
@@ -220,6 +238,7 @@ class Costs:
     rate_brl: Decimal | None
     remaining_m3: Decimal | None
     history: list[CostRow]
+    alerts: BillingAlerts
 
 
 @dataclass(frozen=True)

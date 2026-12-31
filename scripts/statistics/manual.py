@@ -35,7 +35,11 @@ async def check_dashboard() -> None:
             tariffs = config["views"][4]["cards"][0]["cards"]
             assert tariffs[4]["tap_action"]["confirmation"]["text"]
             invoices = config["views"][3]["cards"][0]["cards"]
-            assert all("confirmation" in c["tap_action"] for c in invoices[-2]["cards"])
+            assert (
+                invoices[-1]["card"]["entities"][0]["entity"]
+                == "input_boolean.wmt_invoice_reminders"
+            )
+            assert all("confirmation" in c["tap_action"] for c in invoices[6]["cards"])
             diagnostics = config["views"][1]["cards"][0]["cards"]
             assert diagnostics[2]["tap_action"]["perform_action"] == "script.wmt_poll"
             cards = config["views"][0]["cards"][0]["cards"]

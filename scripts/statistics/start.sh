@@ -5,6 +5,7 @@ package=""
 card=""
 diagnostics=""
 alerts=""
+billing_alerts=""
 costs=""
 cost_package=""
 invoices=""
@@ -20,6 +21,7 @@ if [ "${1:-}" = manual ]; then
     cost_package=$(cat ../../examples/home-assistant/costs-package.yaml)
     diagnostics=$(cat ../../examples/home-assistant/diagnostics.yaml)
     alerts=$(cat ../../examples/home-assistant/alerts.yaml)
+    billing_alerts=$(cat ../../examples/home-assistant/billing-alerts.yaml)
     card=$(cat ../../examples/home-assistant/dashboard.yaml)
     package=$(cat ../../examples/home-assistant/water_meter.yaml)
 fi
@@ -56,6 +58,7 @@ if [ -n "$2" ]; then
     echo "$9" >invoices-package.yaml
     echo "${10}" >tariffs.yaml
     echo "${11}" >tariffs-package.yaml
+    echo "${12}" >billing-alerts.yaml
     cat >>configuration.yaml <<CONFIG
 lovelace:
   dashboards:
@@ -86,10 +89,10 @@ views:
       - !include tariffs.yaml
 CONFIG
     echo "wmt_authorization: Bearer disposable-lab-only" >secrets.yaml
-    sed -i "/^homeassistant:/a\  packages:\n    water_meter: !include water_meter.yaml\n    tariffs: !include tariffs-package.yaml\n    invoices: !include invoices-package.yaml\n    costs: !include costs-package.yaml\n    alerts: !include alerts.yaml" configuration.yaml
+    sed -i "/^homeassistant:/a\  packages:\n    water_meter: !include water_meter.yaml\n    tariffs: !include tariffs-package.yaml\n    invoices: !include invoices-package.yaml\n    costs: !include costs-package.yaml\n    billing_alerts: !include billing-alerts.yaml\n    alerts: !include alerts.yaml" configuration.yaml
 fi
 mkdir -p custom_components/lab
 echo "{\"domain\":\"lab\",\"name\":\"Disposable lab\",\"version\":\"1.0.0\",\"codeowners\":[],\"documentation\":\"https://example.org/\"}" > custom_components/lab/manifest.json
 printf "%s\\n" "$1" >custom_components/lab/__init__.py
 exec python -m homeassistant --config /config --skip-pip
-' lab "$(cat lab.py)" "$package" "$card" "$diagnostics" "$alerts" "$costs" "$cost_package" "$invoices" "$invoice_package" "$tariffs" "$tariff_package"
+' lab "$(cat lab.py)" "$package" "$card" "$diagnostics" "$alerts" "$costs" "$cost_package" "$invoices" "$invoice_package" "$tariffs" "$tariff_package" "$billing_alerts"
