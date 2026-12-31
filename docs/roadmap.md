@@ -15,7 +15,12 @@
    - **8.1–8.3** SQLite checkpoints, worker results and authenticated API.
    - **8.4–8.6** MQTT Discovery, 08:00 daily local polling, manual trigger, dashboard and HA alerts.
    - **8.7** Synthetic upgrade, failure, API and isolated HA/MQTT verification.
-   - **8.8** [0.2.0 published](release.md) and deployed. Migration and data preservation verified. HA loaded all 21 diagnostic entities and both alert automations. A manual poll through HA completed successfully. The owner visually verified the dashboard. Checking the first scheduled 08:00 poll is a non-blocking follow-up; track any failure as a bug.
-9. **Tariffs and costs** — planned tariff history, estimates versus invoices, external cost statistics and Energy validation.
+   - **8.8** [0.2.0 published](release.md) and deployed. Migration and data preservation verified. HA loaded all 21 diagnostic entities and both alert automations. A manual poll through HA completed successfully. The owner visually verified the dashboard. The owner confirmed the first scheduled 08:00 poll succeeded.
+9. **Tariffs and costs** — in development.
+   - **9.1** [Billing evidence and open questions](billing.md). [Source priority accepted](decisions/0014-billing.md); provider fields and legacy HA pricing inspected.
+   - **9.2** [Billing persistence](data-model.md#billing) complete in development.
+   - **9.3–9.4** Marginal calculations and reconciliation of estimates, provider amounts and invoices.
+   - **9.5–9.7** Hidroluz, management API, HA dashboard and external cost statistics.
+   - **9.8–9.9** Historical reconciliation, controlled Energy cutover and release.
 
 Backup scheduling and retention belong to independent infrastructure, not the application.

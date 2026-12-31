@@ -1,6 +1,6 @@
 # Requirements
 
-Stage 0 requires an isolated container and a credential-free GET /health returning HTTP 200 and exactly `{"status":"ok"}`. This tests process liveness only. Stage 2 implements local meter and reading operations. Stage 3 adds optional MQTT and WebSocket delivery. Stage 4 supports authenticated manual REST operations and Home Assistant examples. Stage 6 adds optional Hidroluz polling. Costs remain planned.
+Stage 0 requires an isolated container and a credential-free GET /health returning HTTP 200 and exactly `{"status":"ok"}`. This tests process liveness only. Stage 2 implements local meter and reading operations. Stage 3 adds optional MQTT and WebSocket delivery. Stage 4 supports authenticated manual REST operations and Home Assistant examples. Stage 6 adds optional Hidroluz polling. Billing storage is available in development; calculation is pending.
 
 - Manage multiple residences, units and meters with physical identifiers, installation and retirement dates. Keep histories separate and retain continuity across explicit meter replacements and resets.
 - Combine manual, historical, provider and device observations. Allow dated entries, corrections and deletion with clear validation outcomes. Begin with Home Assistant helpers, scripts and dashboards calling REST. No standalone frontend is planned initially.
@@ -8,6 +8,8 @@ Stage 0 requires an isolated container and a credential-free GET /health returni
 - Reconcile by measurement time. Given 74.224 m³ on Dec 27 and 76.800 m³ on Jan 5, a late Dec 30 observation of 75.000 m³ must split consumption into 0.776 and 1.800 m³, preserving 2.576 m³.
 - Produce rebuildable hourly statistics. Assign each delta to the hour of the ending measurement. Do not interpolate. Correct affected history after edits and recover from interrupted syncs.
 - Support fixed and tiered tariffs with effective dates, separate estimates from invoices and validate Energy dashboard support before exporting costs.
+- Preserve [provider amounts and individual invoices](billing.md) independently from calculated estimates. Keep common-area charges out of individual usage costs.
+- Select one individual cost per matched cycle: reconciled invoice, then provider consumption charge, then estimate. Never add allocation or enable parallel HA pricing. See [ADR 0014](decisions/0014-billing.md).
 - Poll provider adapters for delayed readings. Secure credentials, report communication failures and preserve available leak or continuous-flow alerts. Investigate Hidroluz access before choosing a transport.
 
 ## Stage 1 verification
@@ -28,7 +30,7 @@ Verify manual entry across SQLite, REST, retained MQTT, HA sensors and hourly
 statistics. Test correction and deletion with synthetic data. Keep previous
 Energy statistics available for rollback. External backup infrastructure owns
 scheduling and retention; operators must verify consistent restores before
-upgrades. See [operations](operations.md). Integration diagnostics are independent of liveness. Tariffs remain planned.
+upgrades. See [operations](operations.md). Integration diagnostics are independent of liveness. Tariff management via API remains planned.
 
 ## Stage 8 decisions (implemented, not deployed)
 

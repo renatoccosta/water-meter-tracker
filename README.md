@@ -6,6 +6,8 @@ Self-hosted residential water meter tracking for homes with occasional readings.
 
 **New in 0.2.0:** [diagnostics, scheduled and manual provider checks, and HA alerts](docs/diagnostics.md). Use examples matching your installed version.
 
+**Development only:** [Billing storage](docs/data-model.md#billing) is not in 0.2.0. No cost calculation or export yet.
+
 ## Operator guides
 
 - [Install, monitor, upgrade and recover](docs/operations.md)

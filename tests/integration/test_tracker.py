@@ -41,7 +41,7 @@ def test_lifespan_and_reopen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     engine = open_database(path)
     try:
         with engine.connect() as db:
-            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0005_diagnostics"
+            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0006_billing"
         assert Tracker(engine).points("A")[0].reading.resolution_ml == 1000
     finally:
         engine.dispose()

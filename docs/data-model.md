@@ -23,3 +23,24 @@ Migration 0002_statistics adds statistics_targets and statistics_hours to track 
 ## Historical usage
 
 Revision 0003_consumption adds historical_consumption keyed by series and UTC hour, with original local time, timezone, raw delta, unit, integer millilitres and receipt time. It does not create meter observations. See [ADR 0011](decisions/0011-historical-consumption.md).
+
+## Billing
+
+Migration `0006_billing` adds four empty tables. No production rates, effective
+dates or customer records are seeded. Back up before upgrading; restore a
+compatible snapshot to roll back. See [billing decisions](billing.md).
+
+- Scope is unit and channel, independent of meter replacement. Calendar dates
+  are local dates, not timestamps. Tariffs apply from their inclusive effective
+  date until the next version. No prior version means unknown, not free.
+- A tariff includes a fixed amount in BRL cents and ordered marginal tiers.
+  Empty tiers mean fixed only. Upper bounds in m³ and rates in BRL/m³ are
+  decimal strings without rounding. Only the last bound may be open.
+- Measurement cycles may share a boundary but cannot overlap. Charges may
+  remain unmatched until the cycle is confirmed. Competence uses the first
+  day of the reference month; due date is independent.
+- Individual charges use integer BRL cents and retain source, stable document
+  reference, sequential revision starting at one, UTC receipt time and an
+  average-billing flag. Corrections and later links append revisions. Replaying
+  identical records is safe; conflicting revisions fail. Allocation and portal
+  totals are not stored. No automatic source selection in this stage.
