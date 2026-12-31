@@ -6,10 +6,11 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Connection, Engine
+from sqlalchemy import Connection, Engine, RowMapping
 
 from .billing import Charge, CostSource, Cycle, Tariff, Tier
 from .pricing import Estimate, estimate_cycle
+from .reconciliation import Reconciliation
 from .services import Tracker
 
 
@@ -113,19 +114,45 @@ class BillingStore:
                 ORDER BY revision""",
                 (*self.stream, source.value, reference),
             )
-            return [
-                Charge(
-                    source,
-                    reference,
-                    r.revision,
-                    r.amount_cents,
-                    r.cycle_id,
-                    date.fromisoformat(r.competence) if r.competence else None,
-                    date.fromisoformat(r.due) if r.due else None,
-                    bool(r.average),
+            return [_charge(r) for r in rows.mappings()]
+
+    def current_charges(self, cycle_id: int | None) -> tuple[Charge, ...]:
+        """Filter after revision selection: a correction may move or unlink a document."""
+        with self.engine.connect() as db:
+            rows = db.exec_driver_sql(
+                """WITH ranked AS (
+                    SELECT *, row_number() OVER (
+                        PARTITION BY source, reference ORDER BY revision DESC
+                    ) AS rank FROM charges WHERE unit=? AND channel=?
                 )
-                for r in rows
-            ]
+                SELECT * FROM ranked WHERE rank=1 AND cycle_id IS ?
+                ORDER BY source, reference""",
+                (*self.stream, cycle_id),
+            )
+            return tuple(_charge(r) for r in rows.mappings())
+
+    def reconcile(self, cycle_id: int, zone: ZoneInfo) -> Reconciliation:
+        estimate = None
+        error = None
+        try:
+            estimate = self.estimate(cycle_id, zone)
+        except ValueError as exc:
+            if str(exc) not in {
+                "missing_tariff",
+                "mid_cycle_tariff_change",
+                "missing_cycle_baseline",
+                "volume_outside_tariff",
+            }:
+                raise
+            error = str(exc)
+        charges = self.current_charges(cycle_id)
+        return Reconciliation(
+            cycle_id,
+            estimate,
+            error,
+            tuple(c for c in charges if c.source == CostSource.INVOICE),
+            tuple(c for c in charges if c.source == CostSource.PROVIDER),
+        )
 
     def record(self, charge: Charge) -> None:
         key = (*self.stream, charge.source.value, charge.reference)
@@ -171,3 +198,16 @@ class BillingStore:
         if latest and cycle.start < latest.effective < cycle.end:
             raise ValueError("mid_cycle_tariff_change")
         return estimate_cycle(cycle, tariff, Tracker(self.engine).points(*self.stream), zone)
+
+
+def _charge(row: RowMapping) -> Charge:
+    return Charge(
+        CostSource(row["source"]),
+        row["reference"],
+        row["revision"],
+        row["amount_cents"],
+        row["cycle_id"],
+        date.fromisoformat(row["competence"]) if row["competence"] else None,
+        date.fromisoformat(row["due"]) if row["due"] else None,
+        bool(row["average"]),
+    )

@@ -74,3 +74,23 @@ on the closing date applies to the next cycle. Reject missing rates, changes
 strictly inside the cycle and usage beyond a bounded schedule. Incremental
 costs exclude the fixed fee and telescope to the rounded variable total.
 Corrections are visible on the next call; no stored invoice is changed.
+
+## Cycle reconciliation (9.4)
+
+`BillingStore.reconcile(cycle_id, zone)` selects a single individual charge.
+An explicit cycle link confirms a match, including average-based invoices.
+Only the latest revision per stream, source and reference counts, even when
+it moves or removes a link. Use `current_charges(None)` for unmatched evidence.
+No month-based inference or automatic document matching is performed.
+
+A unique invoice overrides provider charges, which override the current
+on-demand estimate. Stored estimate snapshots never override recomputation.
+Zero is valid. Missing estimates carry a reason and do not block matched
+documents. Multiple references at the highest available priority block
+selection, even for equal amounts. Lower-priority ambiguity is reported but
+does not displace a unique invoice.
+
+Signed differences in cents compare invoice minus provider and selected
+document minus estimate. Missing or ambiguous operands yield no difference;
+partial estimates are not compared to full charges. Reconciliation is read-only
+and does not change consumption, publish statistics or allocate hourly costs.

@@ -43,4 +43,4 @@ compatible snapshot to roll back. See [billing decisions](billing.md).
   reference, sequential revision starting at one, UTC receipt time and an
   average-billing flag. Corrections and later links append revisions. Replaying
   identical records is safe; conflicting revisions fail. Allocation and portal
-  totals are not stored. No automatic source selection in this stage.
+  totals are not stored. See [source selection](billing.md#cycle-reconciliation-94).
