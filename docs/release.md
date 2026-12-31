@@ -2,6 +2,10 @@
 
 ## 0.2.0 — Diagnostics
 
+[Release run](https://github.com/renatoccosta/water-meter-tracker/actions/runs/52859446071). Both published architectures passed the scan policy. ARM64 startup and the production upgrade were verified.
+
+Pinned image: `ghcr.io/renatoccosta/water-meter-tracker@sha256:03eaa7f44f613354b1c71ea1cfda4dcf7efbb6452b77a76c1e187409c141ff9b`.
+
 [Diagnostics](diagnostics.md) adds authenticated status reporting, MQTT Discovery,
 scheduled and on-demand Hidroluz checks, and Home Assistant alerts.
 Before upgrading, test a SQLite backup restore. Migration `0005_diagnostics`

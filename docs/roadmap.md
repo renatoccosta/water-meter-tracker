@@ -11,11 +11,11 @@
    - **7.1 Operational verification** — completed. A real manual reading matched SQLite, REST, retained MQTT, HA sensors and hourly statistics. Correction and deletion verified in isolation.
    - **7.2 Documentation and public examples** — completed. See [operations](operations.md) and [manual entry](manual-entry.md).
    - **7.3 Legacy HA inventory** — completed. Legacy manual input, its template sensor, tariff helper, old cost entity, import integration and development statistics were identified. The legacy template was disabled and the unselected development series cleared. The optional importer was confirmed inactive after restarting Home Assistant. Original usage and cost statistics were retained. See [retirement and rollback](operations.md#legacy-home-assistant-resources).
-8. **Diagnostics** — [0.2.0](diagnostics.md). Isolated checks and [native CI](https://github.com/renatoccosta/water-meter-tracker/actions/runs/52859043498) passed on ARM64 and AMD64.
+8. **Diagnostics** — completed. [0.2.0](diagnostics.md). Isolated checks and [native CI](https://github.com/renatoccosta/water-meter-tracker/actions/runs/52859043498) passed on ARM64 and AMD64.
    - **8.1–8.3** SQLite checkpoints, worker results and authenticated API.
    - **8.4–8.6** MQTT Discovery, 08:00 daily local polling, manual trigger, dashboard and HA alerts.
    - **8.7** Synthetic upgrade, failure, API and isolated HA/MQTT verification.
-   - **8.8** [Release and image verification](release.md). Controlled production rollout pending.
+   - **8.8** [0.2.0 published](release.md) and deployed. Migration and data preservation verified. HA loaded all 21 diagnostic entities and both alert automations. A manual poll through HA completed successfully. The owner visually verified the dashboard. Checking the first scheduled 08:00 poll is a non-blocking follow-up; track any failure as a bug.
 9. **Tariffs and costs** — planned tariff history, estimates versus invoices, external cost statistics and Energy validation.
 
 Backup scheduling and retention belong to independent infrastructure, not the application.
