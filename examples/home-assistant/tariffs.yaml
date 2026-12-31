@@ -1,0 +1,79 @@
+type: vertical-stack
+cards:
+  - type: markdown
+    title: Tarifa vigente
+    content: |
+      {% set p = state_attr('sensor.wmt_tariffs','active') %}
+      {% if not has_value('sensor.wmt_tariffs') %}
+      Serviço financeiro indisponível.
+      {% elif not p %}
+      Nenhuma tarifa vigente.
+      {% else %}
+      **{{ p.name | e }}** · desde {{ p.effective.split('-') | reverse | join('/') }}
+
+      Parcela fixa: **R$ {{ '%d,%02d' | format(p.fixed_cents // 100, p.fixed_cents % 100) }}**
+      {% if p.tiers %}
+
+      | Faixa | Até (m³) | R$/m³ |
+      |:--|--:|--:|
+      {% for t in p.tiers -%}
+      | {{ loop.index }}ª | {{ (t.upper_m3 or 'Sem limite') | replace('.', ',') }} | {{ t.rate_brl | replace('.', ',') }} |
+      {% endfor %}
+      {% endif %}
+      {% if p.tiers | count > 2 %}
+      Plano com mais de duas faixas. Use a API para reajustá-lo.
+      {% endif %}
+      {% endif %}
+  - type: button
+    name: Copiar tarifa vigente
+    icon: mdi:content-copy
+    tap_action:
+      action: perform-action
+      perform_action: script.wmt_plan_copy
+      confirmation:
+        text: Substituir os campos do formulário e limpar a data de vigência?
+  - type: markdown
+    content: |
+      **Novo plano ou reajuste** · Informe a nova data de início.
+      Use vírgula ou ponto, sem separador de milhar. Deixe as faixas vazias para tarifa fixa.
+      Só a última faixa pode ficar sem limite.
+  - type: entities
+    entities:
+      - input_text.wmt_plan_name
+      - input_text.wmt_plan_date
+      - input_text.wmt_plan_fixed
+      - type: section
+        label: Primeira faixa
+      - input_text.wmt_limit_one
+      - input_text.wmt_rate_one
+      - type: section
+        label: Segunda faixa
+      - input_text.wmt_limit_two
+      - input_text.wmt_rate_two
+  - type: button
+    name: Cadastrar nova tarifa
+    icon: mdi:cash-plus
+    tap_action:
+      action: perform-action
+      perform_action: script.wmt_plan_register
+      confirmation:
+        text: Confirmar a vigência e os valores? Um reajuste retroativo pode alterar estimativas.
+  - type: markdown
+    title: Histórico tarifário
+    content: |
+      {% set plans = state_attr('sensor.wmt_tariffs','history') %}
+      {% if not has_value('sensor.wmt_tariffs') %}
+      Serviço financeiro indisponível.
+      {% elif not plans %}
+      Nenhuma tarifa cadastrada.
+      {% else %}
+      {% for p in plans %}
+      **{{ p.effective.split('-') | reverse | join('/') }}** · {{ p.name | e }}{{ ' (agendada)' if p.effective > states('sensor.wmt_tariffs') else '' }}
+
+      Fixa: R$ {{ '%d,%02d' | format(p.fixed_cents // 100, p.fixed_cents % 100) }}
+      {% for t in p.tiers %}
+      - {{ 'Até ' ~ (t.upper_m3 | replace('.', ',')) ~ ' m³' if t.upper_m3 else 'Sem limite' }}: R$ {{ t.rate_brl | replace('.', ',') }}/m³
+      {% endfor %}
+
+      {% endfor %}
+      {% endif %}

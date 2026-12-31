@@ -9,7 +9,11 @@ costs=""
 cost_package=""
 invoices=""
 invoice_package=""
+tariffs=""
+tariff_package=""
 if [ "${1:-}" = manual ]; then
+    tariffs=$(cat ../../examples/home-assistant/tariffs.yaml)
+    tariff_package=$(cat ../../examples/home-assistant/tariffs-package.yaml)
     invoices=$(cat ../../examples/home-assistant/invoices.yaml)
     invoice_package=$(cat ../../examples/home-assistant/invoices-package.yaml)
     costs=$(cat ../../examples/home-assistant/costs.yaml)
@@ -50,6 +54,8 @@ if [ -n "$2" ]; then
     echo "$7" >costs-package.yaml
     echo "$8" >invoices.yaml
     echo "$9" >invoices-package.yaml
+    echo "${10}" >tariffs.yaml
+    echo "${11}" >tariffs-package.yaml
     cat >>configuration.yaml <<CONFIG
 lovelace:
   dashboards:
@@ -74,12 +80,16 @@ views:
     path: faturamento
     cards:
       - !include invoices.yaml
+  - title: Tarifas
+    path: tarifas
+    cards:
+      - !include tariffs.yaml
 CONFIG
     echo "wmt_authorization: Bearer disposable-lab-only" >secrets.yaml
-    sed -i "/^homeassistant:/a\  packages:\n    water_meter: !include water_meter.yaml\n    invoices: !include invoices-package.yaml\n    costs: !include costs-package.yaml\n    alerts: !include alerts.yaml" configuration.yaml
+    sed -i "/^homeassistant:/a\  packages:\n    water_meter: !include water_meter.yaml\n    tariffs: !include tariffs-package.yaml\n    invoices: !include invoices-package.yaml\n    costs: !include costs-package.yaml\n    alerts: !include alerts.yaml" configuration.yaml
 fi
 mkdir -p custom_components/lab
 echo "{\"domain\":\"lab\",\"name\":\"Disposable lab\",\"version\":\"1.0.0\",\"codeowners\":[],\"documentation\":\"https://example.org/\"}" > custom_components/lab/manifest.json
 printf "%s\\n" "$1" >custom_components/lab/__init__.py
 exec python -m homeassistant --config /config --skip-pip
-' lab "$(cat lab.py)" "$package" "$card" "$diagnostics" "$alerts" "$costs" "$cost_package" "$invoices" "$invoice_package"
+' lab "$(cat lab.py)" "$package" "$card" "$diagnostics" "$alerts" "$costs" "$cost_package" "$invoices" "$invoice_package" "$tariffs" "$tariff_package"

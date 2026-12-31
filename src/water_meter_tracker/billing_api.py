@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from .api import Identifier, Label, Service
 from .billing import Charge, CostSource, Cycle, Tariff, Tier
 from .billing_store import BillingStore
-from .billing_views import Billing, Costs, CycleView, Summary
+from .billing_views import Billing, Costs, CycleView, Summary, TariffOverview
 from .config import Settings
 
 router = APIRouter(prefix="/api/v1/billing")
@@ -179,3 +179,10 @@ def provider_history(client: Client, reference: str) -> list[Charge]:
 @router.get("/costs")
 def costs(client: Client) -> Costs:
     return client.costs()
+
+
+@router.get("/tariffs/overview")
+def tariff_overview(client: Client) -> TariffOverview:
+    history = client.store.tariffs()[::-1]
+    active = client.store.tariff_at(client.today)
+    return TariffOverview(client.today, active, history)

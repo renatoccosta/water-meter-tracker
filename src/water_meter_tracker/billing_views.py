@@ -220,3 +220,10 @@ class Costs:
     rate_brl: Decimal | None
     remaining_m3: Decimal | None
     history: list[CostRow]
+
+
+@dataclass(frozen=True)
+class TariffOverview:
+    as_of: date
+    active: Tariff | None
+    history: list[Tariff]

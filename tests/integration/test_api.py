@@ -132,6 +132,10 @@ def test_financial_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             }
             assert (await http.post(root + "/tariffs", json=plan)).json() == plan
             assert (await http.get(root + "/tariffs")).json() == [plan]
+            future = {**plan, "effective": "2999-01-01"}
+            assert (await http.post(root + "/tariffs", json=future)).status_code == 200
+            result = (await http.get(root + "/tariffs/overview")).json()
+            assert result["active"] == plan and result["history"] == [future, plan]
             assert (
                 await http.post(root + "/tariffs", json={**plan, "fixed_cents": 1})
             ).status_code == 409

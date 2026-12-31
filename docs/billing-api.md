@@ -12,6 +12,7 @@ authorization boundaries. Use consistent spelling; streams may precede meters.
 | GET | /costs | Compact read-only dashboard: current estimate, marginal tier and up to 12 closed cycles, newest first |
 | GET | /pending | Closed cycle IDs awaiting invoices, discrepancies, conflicts and unlinked evidence |
 | GET, POST | /tariffs | All tariff versions in effective order; add one version |
+| GET | /tariffs/overview | Local as_of date, active plan or null, and all versions newest first, including scheduled ones |
 | GET, POST | /cycles | Newest first with reconciliation; register an explicit period |
 | GET | /cycles/{id} | Evidence, selected source and cents, ambiguity and signed differences |
 | GET | /cycles/{id}/preview | Unique current provider charge, never creates an invoice |
@@ -117,3 +118,35 @@ uses one invoice per cycle and a stable cycle-based reference for new entries.
 Resolve competing documents or unmatched invoices via REST, not by creating
 another invoice. The helpers and notifications are shared across HA sessions:
 restrict access to trusted operators and edit from one session at a time.
+
+## Home Assistant Tariffs tab (development)
+
+Install [tariffs-package.yaml](../examples/home-assistant/tariffs-package.yaml)
+as a separate package alongside Costs. Replace both lab URLs, use the same
+configured unit and channel, and reuse the local authorization secret.
+Copy [tariffs.yaml](../examples/home-assistant/tariffs.yaml) beside the
+dashboard and add this view:
+
+```yaml
+  - title: Tarifas
+    path: tarifas
+    icon: mdi:cash-cog
+    cards:
+      - !include tariffs.yaml
+```
+
+Check the REST sensor ID `sensor.wmt_tariffs`. The active version follows the
+WMT timezone. Future versions appear in history as scheduled. The sensor polls
+every five minutes. Copying uses a fresh read, replaces the shared form fields
+and clears the effective date. It never writes a plan. Review all fields and
+confirm **Cadastrar nova tarifa** to create a version. Use one editor at a time.
+
+Enter an ISO date, a fixed fee in BRL (up to two decimal places) and optional
+increasing cumulative limits in m³ with rates in BRL/m³. Use comma or dot
+without grouping. Leave both tiers blank for a fixed fee, or leave only the
+last limit blank for an unlimited final tier. Plans with more than two tiers
+are displayed but never truncated for copying; manage them via REST.
+
+Replaying an identical plan is safe. Different values at an existing effective
+date are rejected. Retroactive versions affect estimates; changes inside a
+cycle require review. No invoice or provider amount is rewritten.

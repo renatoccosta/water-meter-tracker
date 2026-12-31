@@ -1,0 +1,144 @@
+# Use the same unit/channel and secret as Costs.
+input_text:
+  wmt_plan_name:
+    name: Nome do plano
+    max: 128
+    initial: ""
+  wmt_plan_date:
+    name: Início da vigência (AAAA-MM-DD)
+    initial: ""
+    max: 10
+  wmt_plan_fixed:
+    name: Parcela fixa (R$)
+    initial: "0,00"
+    max: 19
+  wmt_limit_one:
+    name: Limite da primeira faixa (m³)
+    initial: ""
+    max: 25
+  wmt_rate_one:
+    name: Primeira tarifa (R$/m³)
+    initial: ""
+    max: 25
+  wmt_limit_two:
+    name: Limite da segunda faixa (m³)
+    initial: ""
+    max: 25
+  wmt_rate_two:
+    name: Segunda tarifa (R$/m³)
+    initial: ""
+    max: 25
+
+rest:
+  - resource: &overview http://127.0.0.1:18081/api/v1/billing/tariffs/overview
+    headers: &auth
+      Authorization: !secret wmt_authorization
+    scan_interval: 300
+    sensor:
+      - name: WMT Tariffs
+        unique_id: wmt_tariffs
+        value_template: "{{ value_json.as_of }}"
+        json_attributes: [active, history]
+
+rest_command:
+  wmt_plan_read:
+    url: *overview
+    headers: *auth
+  wmt_plan_save:
+    url: http://127.0.0.1:18081/api/v1/billing/tariffs
+    method: POST
+    headers: *auth
+    content_type: application/json
+    payload: "{{ body | to_json }}"
+
+script:
+  wmt_plan_copy:
+    alias: Copiar tarifa vigente
+    mode: single
+    sequence:
+      - action: rest_command.wmt_plan_read
+        response_variable: reply
+        continue_on_error: true
+      - if: >-
+          {{ reply is not defined or reply.status != 200 or
+             not reply.content.active or reply.content.active.tiers | count > 2 }}
+        then:
+          - action: persistent_notification.create
+            data:
+              title: Tarifas
+              notification_id: wmt_plan
+              message: >-
+                {% if reply is not defined or reply.status != 200 %}Consulta indisponível.
+                {% elif not reply.content.active %}Não há tarifa vigente.
+                {% else %}Plano com mais de duas faixas. Use a API para evitar perda de dados.{% endif %}
+          - stop: No editable plan
+      - variables:
+          plan: "{{ reply.content.active }}"
+          bands: "{{ plan.tiers }}"
+      - repeat:
+          for_each: >-
+            {{ dict(wmt_plan_date='', wmt_plan_name=plan.name,
+                    wmt_plan_fixed='%d,%02d' | format(plan.fixed_cents // 100, plan.fixed_cents % 100),
+                    wmt_limit_one=(bands[0].upper_m3 or '') if bands else '',
+                    wmt_rate_one=bands[0].rate_brl if bands else '',
+                    wmt_limit_two=(bands[1].upper_m3 or '') if bands|count == 2 else '',
+                    wmt_rate_two=bands[1].rate_brl if bands|count == 2 else '') | items | list }}
+          sequence:
+            - action: input_text.set_value
+              target:
+                entity_id: "input_text.{{ repeat.item[0] }}"
+              data:
+                value: "{{ repeat.item[1] if repeat.item[0] == 'wmt_plan_name' else repeat.item[1] | replace('.', ',') }}"
+
+  wmt_plan_register:
+    alias: Cadastrar tarifa
+    mode: single
+    sequence:
+      - variables:
+          form: >-
+            {{ dict(name=states('input_text.wmt_plan_name') | trim,
+                    effective=states('input_text.wmt_plan_date') | trim,
+                    fixed=states('input_text.wmt_plan_fixed') | trim | replace(',', '.'),
+                    u1=states('input_text.wmt_limit_one') | trim | replace(',', '.'),
+                    r1=states('input_text.wmt_rate_one') | trim | replace(',', '.'),
+                    u2=states('input_text.wmt_limit_two') | trim | replace(',', '.'),
+                    r2=states('input_text.wmt_rate_two') | trim | replace(',', '.')) }}
+      - if: >-
+          {{ not form.name or not (form.effective is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+             or not (form.fixed is match('^[0-9]{1,16}([.][0-9]{1,2})?$'))
+             or (form.u1 != '' and not form.r1) or (form.u2 != '' and not form.r2)
+             or (form.r2 != '' and not form.u1) }}
+        then:
+          - action: persistent_notification.create
+            data:
+              title: Tarifas
+              notification_id: wmt_plan
+              message: Confira nome, vigência, parcela fixa e preenchimento das faixas.
+          - stop: Incomplete form
+      - variables:
+          body: >-
+            {% set parts = form.fixed.split('.') %}
+            {% set tiers = [dict(upper_m3=form.u1 or none, rate_brl=form.r1)] if form.r1 else [] %}
+            {% if form.r2 %}
+              {% set tiers = tiers + [dict(upper_m3=form.u2 or none, rate_brl=form.r2)] %}
+            {% endif %}
+            {{ dict(name=form.name, effective=form.effective, tiers=tiers,
+                    fixed_cents=parts[0]|int * 100 + ((parts[1]|default('') ~ '00')[:2]|int)) }}
+      - action: rest_command.wmt_plan_save
+        data:
+          body: "{{ body }}"
+        response_variable: saved
+        continue_on_error: true
+      - action: persistent_notification.create
+        data:
+          title: Tarifas
+          notification_id: wmt_plan
+          message: >-
+            {% if saved is defined and saved.status == 200 %}Tarifa confirmada para {{ form.effective }}.
+            {% elif saved is defined and saved.status == 409 %}Já existe outra tarifa nessa data.
+            {% elif saved is defined and saved.status == 422 %}Confira a data e os limites crescentes das faixas.
+            {% else %}Não foi possível confirmar. Consulte o histórico antes de tentar novamente.{% endif %}
+      - if: "{{ saved is defined and saved.status == 200 }}"
+        then:
+          - action: homeassistant.update_entity
+            target: {entity_id: [sensor.wmt_tariffs, sensor.wmt_costs]}
