@@ -43,6 +43,8 @@ class Summary:
     rate_brl: Decimal | None
     remaining_m3: Decimal | None
     last_closed: CycleView | None
+    latest_provider: Charge | None
+    latest_invoice: Charge | None
     awaiting_invoice: list[int]
     discrepancies: list[int]
     conflicts: list[int]
@@ -125,6 +127,18 @@ class Billing:
             rate,
             remaining,
             last,
+            next(
+                (
+                    v.evidence.providers[0]
+                    for v in reversed(closed)
+                    if len(v.evidence.providers) == 1
+                ),
+                None,
+            ),
+            next(
+                (v.evidence.invoices[0] for v in reversed(closed) if len(v.evidence.invoices) == 1),
+                None,
+            ),
             [v.id for v in closed if v.awaiting_invoice],
             [v.id for v in closed if v.invoice_minus_provider_cents],
             [v.id for v in closed if v.ambiguous],

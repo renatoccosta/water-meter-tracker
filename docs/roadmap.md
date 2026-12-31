@@ -24,7 +24,7 @@
    - **9.5** [Hidroluz individual charges](hidroluz.md) complete in development.
    - **9.6** [REST-first financial management](decisions/0015-interface-api.md), planned:
      - **9.6.1** [Financial REST API](billing-api.md) complete in development; tested independently of HA.
-     - **9.6.2** MQTT Discovery for financial snapshots without automatic cost statistics.
+     - **9.6.2** [Financial MQTT Discovery](integrations.md#financial-mqtt-sensors-development-962) complete in development; no automatic cost statistics.
      - **9.6.3–5** Costs, Invoicing and Tariffs tabs. Provider autofill with explicit confirmation; two-tier HA editor, variable tiers in REST.
      - **9.6.6** Notify on new provider charges, invoice discrepancies, missing tariffs and tier changes. Pending invoice reminders off by default.
      - **9.6.7** Isolated HA and MQTT verification.

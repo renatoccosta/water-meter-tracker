@@ -50,3 +50,26 @@ The overlay does not enable MQTT automatically. Validate with `docker compose -f
 Copy the [empty template](../examples/home-assistant/credentials.example.json) to `private/home_assistant.json` and fill the token locally. Restrict the directory to the owner and grant read access to the file to container UID 10001. The file is plaintext. Use `-f compose.home-assistant.yaml` after the base Compose file. WMT_HA_SECRET_PATH overrides the host path. The overlay clears WMT_HA_TOKEN and mounts the JSON read-only. Direct runs may use WMT_HA_CREDENTIALS_FILE. A selected file takes precedence without fallback to an environment token.
 
 For a host-networked HA, the overlay adds host.docker.internal as a host gateway alias. Use the full WebSocket URL. Mounting the file alone does not enable publication. Keep WMT_HA_ENABLED (development WMT_DEV_HA_ENABLED) false during read-only checks. Enabling the worker authorizes writes to the configured statistic. Use separate tokens per environment.
+
+## Financial MQTT sensors (development, 9.6.2)
+
+When MQTT is enabled the same worker publishes a retained QoS 1 JSON snapshot
+to `<WMT_MQTT_PREFIX>billing` on each sync. Discovery uses the existing device,
+availability and prefix-derived IDs. No sensor declares a state class. These
+values are for display and automation, not Energy statistics or a ledger.
+Restrict broker read access: retained balances are sensitive even without
+document references. Do not share a prefix between streams.
+
+| Keys | Meaning |
+|---|---|
+| cycle_volume, cycle_estimate | Current cycle m³ and BRL through known readings |
+| marginal_rate, tier, tier_remaining | BRL/m³, one-based marginal tier and remaining m³ |
+| provider_cost, invoice_cost | Latest unambiguous individual amount per source in closed cycles, BRL |
+| selected_cost, cost_source | Last closed cycle only, BRL and estimate/provider/invoice |
+| pending_invoices, billing_discrepancies, billing_conflicts | Counts of closed cycles awaiting invoices, differing invoice/provider amounts and ambiguous evidence |
+| tariff_status | active or missing as of the configured local date |
+
+Decimal quantities are strings, absent values JSON null, and zero is explicit.
+Latest invoice and provider amounts may refer to different cycles; never subtract
+these sensors. Use the [REST API](billing-api.md) for same-cycle comparisons,
+source references and missing-estimate reasons.

@@ -3,17 +3,21 @@
 import json
 import logging
 import ssl
+from datetime import datetime
 from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
 from threading import Event
 from time import monotonic
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from paho.mqtt import client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
 from pydantic import BaseModel, ConfigDict, SecretStr
 
+from ..billing_store import BillingStore
+from ..billing_views import Billing, Summary
 from ..config import Settings
 from ..diagnostics import Diagnostics
 from ..domain import Reading
@@ -109,6 +113,8 @@ def _session(tracker: Tracker, settings: Settings, stop: Event, diag: Diagnostic
             if monotonic() >= deadline:
                 raise TimeoutError("mqtt_connect_timeout")
             _pump(client)
+        zone = ZoneInfo(settings.timezone)
+        store = BillingStore(tracker.engine, settings.unit, settings.channel)
         discover = True
         while not stop.is_set():
             points = tracker.points(settings.unit, settings.channel)
@@ -118,9 +124,13 @@ def _session(tracker: Tracker, settings: Settings, stop: Event, diag: Diagnostic
                 _publish(client, topic, payload)
             # Discovery is retained. Republish metadata on reconnect, not every tick.
             if discover:
-                for topic, payload in diagnostic_discovery(settings).items():
+                for topic, payload in (
+                    diagnostic_discovery(settings) | financial_discovery(settings)
+                ).items():
                     _publish(client, topic, payload)
                 discover = False
+            summary = Billing(store, zone, datetime.now(zone).date()).summary()
+            _publish(client, settings.mqtt_prefix + "billing", financial_state(summary))
             diag.finish("mqtt")
             _publish(
                 client,
@@ -210,3 +220,76 @@ def diagnostic_discovery(settings: Settings) -> dict[str, str]:
             }
         )
     return result_messages
+
+
+_FINANCIAL = {
+    "cycle_volume": ("Current cycle consumption", "m³"),
+    "cycle_estimate": ("Current cycle estimate", "BRL"),
+    "marginal_rate": ("Marginal rate", "BRL/m³"),
+    "tier": ("Current tariff tier", None),
+    "tier_remaining": ("Remaining tier volume", "m³"),
+    "provider_cost": ("Last provider cost", "BRL"),
+    "invoice_cost": ("Last invoice cost", "BRL"),
+    "selected_cost": ("Last closed cycle cost", "BRL"),
+    "cost_source": ("Last closed cycle source", None),
+    "pending_invoices": ("Pending invoices", None),
+    "billing_discrepancies": ("Billing discrepancies", None),
+    "billing_conflicts": ("Billing conflicts", None),
+    "tariff_status": ("Tariff status", None),
+}
+
+
+def financial_state(summary: Summary) -> str:
+    """Publish aggregates only, never document references or account identifiers."""
+
+    def money(cents: int | None) -> str | None:
+        return None if cents is None else f"{cents // 100}.{cents % 100:02d}"
+
+    current = summary.current
+    last = summary.last_closed
+    return json.dumps(
+        {
+            "cycle_volume": format(Decimal(current.volume_ml).scaleb(-6), "f") if current else None,
+            "cycle_estimate": money(current.amount_cents) if current else None,
+            "marginal_rate": format(summary.rate_brl, "f")
+            if summary.rate_brl is not None
+            else None,
+            "tier": summary.tier,
+            "tier_remaining": format(summary.remaining_m3, "f")
+            if summary.remaining_m3 is not None
+            else None,
+            "provider_cost": money(summary.latest_provider.amount_cents)
+            if summary.latest_provider
+            else None,
+            "invoice_cost": money(summary.latest_invoice.amount_cents)
+            if summary.latest_invoice
+            else None,
+            "selected_cost": money(last.amount_cents) if last else None,
+            "cost_source": last.source if last else None,
+            "pending_invoices": len(summary.awaiting_invoice),
+            "billing_discrepancies": len(summary.discrepancies),
+            "billing_conflicts": len(summary.conflicts),
+            "tariff_status": "active" if summary.tariff else "missing",
+        }
+    )
+
+
+def financial_discovery(settings: Settings) -> dict[str, str]:
+    prefix = settings.mqtt_prefix
+    uid = "wmt_" + sha256(prefix.encode()).hexdigest()[:16]
+    result: dict[str, str] = {}
+    for key, (name, unit) in _FINANCIAL.items():
+        config: dict[str, Any] = {
+            "unique_id": f"{uid}_{key}",
+            "name": name,
+            "device": {"identifiers": [uid], "name": "Water Meter Tracker"},
+            "state_topic": prefix + "billing",
+            "availability_topic": prefix + "availability",
+            "value_template": "{{ value_json." + key + " | default(None) }}",
+        }
+        if unit:
+            config["unit_of_measurement"] = unit
+        if unit == "BRL":
+            config["device_class"] = "monetary"
+        result[f"{settings.discovery_prefix}/sensor/{uid}/{key}/config"] = json.dumps(config)
+    return result
