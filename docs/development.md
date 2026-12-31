@@ -76,3 +76,28 @@ Use Tracker.history for audit records, correct and delete with the current revis
 ## Stage 4 manual entry
 
 See [API configuration and the disposable HA lab](manual-entry.md) and [ADR 0010](decisions/0010-manual-api.md).
+
+## Stage 9.6 financial integration lab
+
+Run from the repository root with Docker:
+
+```sh
+sh scripts/statistics/manual.sh --browser
+sh scripts/statistics/outputs.sh
+```
+
+The first command creates an internal network and disposable HA, Mosquitto
+and WMT containers sharing loopback. No host ports, production tokens or
+existing databases are needed. The API uses temporary SQLite storage. The
+lab seeds a synthetic provider charge through the billing store, not the
+live portal. It compares the API, the HA Costs REST sensor, MQTT Discovery
+entities and persistent notifications before and after the provider charge
+and invoice changes. It waits for observable state instead of assuming the
+REST coordinator and MQTT publisher refresh at the same time.
+
+Omit `--browser` to skip the additional Chromium image. Browser checks use
+synthetic credentials on the same isolated network and assert visible
+content and absence of HA error cards at desktop and mobile widths. They
+do not replace manual accessibility or layout review. The second command
+independently checks retained topics, availability, discovery and existing
+water statistics delivery. Neither command enables financial Energy export.

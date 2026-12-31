@@ -12,6 +12,7 @@ Stage 0 requires an isolated container and a credential-free GET /health returni
 - Preserve [provider amounts and individual invoices](billing.md) independently from calculated estimates. Keep common-area charges out of individual usage costs.
 - Import Hidroluz individual consumption charges from the same polling response, matching date and volume. Never persist allocation or portal totals.
 - Select one individual cost per matched cycle: reconciled invoice, then provider consumption charge, then estimate. Never add allocation or enable parallel HA pricing. See [ADR 0014](decisions/0014-billing.md).
+- Attribute [external water costs](decisions/0016-cost-statistics.md) to consumption hours, preserving exact cycle totals and correcting original periods. Keep invoice competence separate.
 - Poll provider adapters for delayed readings. Secure credentials, report communication failures and preserve available leak or continuous-flow alerts. Investigate Hidroluz access before choosing a transport.
 
 ## Stage 1 verification

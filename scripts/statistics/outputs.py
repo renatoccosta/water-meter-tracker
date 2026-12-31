@@ -91,28 +91,6 @@ async def main() -> None:
         headers={"Authorization": "Bearer " + settings.ha_token.get_secret_value()},
         timeout=30,
     )
-    flow = "config/config_entries/flow"
-    init = (await ha.post(flow, json={"handler": "mqtt"})).raise_for_status().json()
-    entry = (
-        (
-            await ha.post(
-                flow + "/" + init["flow_id"],
-                json={
-                    "broker": "127.0.0.1",
-                    "port": 1883,
-                    "protocol": "5",
-                    "other_settings": {
-                        "set_ca_cert": "off",
-                        "set_client_cert": False,
-                        "transport": "tcp",
-                    },
-                },
-            )
-        )
-        .raise_for_status()
-        .json()
-    )
-    assert entry["type"] == "create_entry", entry.get("errors")
     prefix = settings.mqtt_prefix
     async with workers(tracker, settings):
         assert await retained(prefix + "availability") == b"online"

@@ -1,12 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-browser=$(docker build -q - <<'BUILD'
-FROM mcr.microsoft.com/playwright/python@sha256:640d578aae63cfb632461d1b0aecb01414e4e020864ac3dd45a868dc0eff3078
-RUN pip install --no-cache-dir playwright==1.55.0
-USER pwuser
-BUILD
-)
+browser=$(sh browser-image.sh)
 lab=$(sh start.sh)
 trap 'docker stop "$lab" >/dev/null' EXIT
 trap 'exit 1' INT TERM

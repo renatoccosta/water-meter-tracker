@@ -22,15 +22,22 @@
    - **9.3** [Marginal estimates](billing.md) complete in development.
    - **9.4** [Cycle reconciliation](billing.md#cycle-reconciliation-94) complete in development.
    - **9.5** [Hidroluz individual charges](hidroluz.md) complete in development.
-   - **9.6** [REST-first financial management](decisions/0015-interface-api.md), planned:
+   - **9.6** [REST-first financial management](decisions/0015-interface-api.md) complete in development:
      - **9.6.1** [Financial REST API](billing-api.md) complete in development; tested independently of HA.
      - **9.6.2** [Financial MQTT Discovery](integrations.md#financial-mqtt-sensors-development-962) complete in development; no automatic cost statistics.
      - **9.6.3** [Costs tab](billing-api.md#home-assistant-costs-tab-development) complete in development.
      - **9.6.4** [Invoicing tab](billing-api.md#home-assistant-invoicing-tab-development) complete in development. Provider autofill requires explicit confirmation.
      - **9.6.5** [Tariffs tab](billing-api.md#home-assistant-tariffs-tab-development) complete in development. Two-tier HA editor, variable tiers in REST.
      - **9.6.6** [Financial alerts](billing-api.md#financial-alerts-development) complete in development. Pending invoice reminders off by default.
-     - **9.6.7** Isolated HA and MQTT verification.
+     - **9.6.7** [Integrated verification](development.md#stage-96-financial-integration-lab) passed with disposable HA, MQTT and Chromium at 390 and 1280 px.
    - **9.7** External cost statistics.
+     - **9.7.1** [Attribution policy](decisions/0016-cost-statistics.md) accepted; [acceptance plan](cost-statistics.md) documented.
+     - **9.7.2** Exact financial allocation and rounding.
+     - **9.7.3** Hourly cost reconstruction.
+     - **9.7.4** Persistence and synchronization checkpoints.
+     - **9.7.5** WebSocket cost delivery.
+     - **9.7.6** Diagnostics and failure recovery.
+     - **9.7.7** Isolated Energy dashboard validation.
    - **9.8–9.9** Historical reconciliation, controlled Energy cutover and release.
 
 Backup scheduling and retention belong to independent infrastructure, not the application.

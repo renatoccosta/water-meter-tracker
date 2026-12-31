@@ -8,6 +8,8 @@ Self-hosted residential water meter tracking for homes with occasional readings.
 
 **Development only:** [Billing storage](docs/data-model.md#billing) is not in 0.2.0. [Financial REST API](docs/billing-api.md) supports estimates and reconciliation. [Hidroluz](docs/hidroluz.md) imports individual charges; [MQTT financial sensors](docs/integrations.md#financial-mqtt-sensors-development-962) are available; no Energy cost export yet.
 
+Planned: [Energy cost attribution and acceptance criteria](docs/cost-statistics.md).
+
 ## Operator guides
 
 - [Costs tab (development)](docs/billing-api.md#home-assistant-costs-tab-development)
