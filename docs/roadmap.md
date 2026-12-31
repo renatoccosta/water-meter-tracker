@@ -21,7 +21,8 @@
    - **9.2** [Billing persistence](data-model.md#billing) complete in development.
    - **9.3** [Marginal estimates](billing.md) complete in development.
    - **9.4** [Cycle reconciliation](billing.md#cycle-reconciliation-94) complete in development.
-   - **9.5–9.7** Hidroluz, management API, HA dashboard and external cost statistics.
+   - **9.5** [Hidroluz individual charges](hidroluz.md) complete in development.
+   - **9.6–9.7** Management API, HA dashboard and external cost statistics.
    - **9.8–9.9** Historical reconciliation, controlled Energy cutover and release.
 
 Backup scheduling and retention belong to independent infrastructure, not the application.

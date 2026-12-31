@@ -3,10 +3,13 @@ import json
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
+from water_meter_tracker.billing import CostSource
+from water_meter_tracker.billing_store import BillingStore
 from water_meter_tracker.config import Settings
 from water_meter_tracker.domain import Reading, Source
 from water_meter_tracker.integrations.hidroluz import Outcome, PortalError, fetch, ingest, parse
@@ -201,3 +204,48 @@ def test_portal_iso_dates_and_decimal_indices() -> None:
     assert parse(html) == parse(PAGE)
     with pytest.raises(PortalError, match="invalid_period"):
         parse(html.replace("2024-01-02", "2024-02-31"))
+
+
+SUMMARY = """<table><tr><th>Data Leitura</th><th>Dias<br>Lidos</th><th>Consumo<br/>em M³</th>
+<th>Consumo Diário<br>em M³</th><th>Valor Consumo</th><th>Valor Rateio</th>
+<th>Valor Total</th><th>Detalhes do<br>Consumo</th></tr>
+<tr><td>2024-01-02</td><td>1</td><td>1.25 m³</td><td>1.25 m³</td>
+<td>12.30</td><td>5.00</td><td>17.30</td><td></td></tr></table>"""
+
+
+def test_financial_replay(tmp_path: Path) -> None:
+    engine = open_database(tmp_path / "water.db")
+    tracker = Tracker(engine)
+    tracker.install("lab", "ABC", datetime(2024, 1, 1, tzinfo=UTC))
+    settings = Settings(unit="lab")
+    store = BillingStore(engine, "lab", "main")
+
+    def run(summary: str) -> Outcome:
+        return ingest(tracker, settings, parse(summary + PAGE))
+
+    assert run("") == Outcome(added=1)
+    assert run(SUMMARY + SUMMARY) == Outcome(repeated=1)
+    assert run(SUMMARY.replace("5.00", "9.00")) == Outcome(repeated=1)
+    (key,) = store.cycles()
+    (charge,) = store.current_charges(key)
+    assert charge.amount_cents == 1230 and charge.revision == 1
+    assert run(SUMMARY.replace("12.30", "0,00")) == Outcome(repeated=1)
+    assert store.reconcile(key, ZoneInfo("UTC")).amount_cents == 0
+    assert run(SUMMARY.replace("1.25", "9.25")).conflicts == 1
+    assert [c.amount_cents for c in store.history(CostSource.PROVIDER, charge.reference)] == [
+        1230,
+        0,
+    ]
+    engine.dispose()
+
+
+@pytest.mark.parametrize("amount", ["1.001", "-2", "", "NaN", "1e2"])
+def test_invalid_charge_preserves_reading(amount: str) -> None:
+    (period,) = parse(PAGE + SUMMARY.replace("12.30", amount))
+    assert period.billing_conflict and period.amount_cents is None
+    assert period.observation(1) == parse(PAGE)[0].observation(1)
+
+
+def test_ambiguous_summary() -> None:
+    assert parse(SUMMARY + SUMMARY.replace("12.30", "12.31") + PAGE)[0].billing_conflict
+    assert all(p.billing_conflict for p in parse(SUMMARY + PAGE + PAGE.replace("ABC", "XYZ")))

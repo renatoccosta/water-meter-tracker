@@ -1,10 +1,10 @@
-"""Read the authenticated Hidroluz detail tables, never the chart data."""
+"""Read the authenticated Hidroluz detail and summary tables, never the chart data."""
 
 import asyncio
 import json
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from html.parser import HTMLParser
@@ -14,6 +14,8 @@ from zoneinfo import ZoneInfo
 import httpx
 from pydantic import BaseModel, SecretStr
 
+from ..billing import Charge, CostSource, Cycle
+from ..billing_store import BillingStore
 from ..config import Settings
 from ..diagnostics import Diagnostics
 from ..domain import Conflict, Reading, Source
@@ -39,6 +41,7 @@ class _Details(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.rows: list[list[str]] = []
+        self.summaries: dict[date, tuple[Decimal, int] | None] = {}
         self.headers: list[str] = []
         self.cells: list[str] = []
         self.parts: list[str] | None = None
@@ -46,6 +49,8 @@ class _Details(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "table":
             self.headers = []
+        elif tag == "br" and self.parts is not None:
+            self.parts.append(" ")
         elif tag == "tr":
             self.finish_row()
         elif tag in {"th", "td"}:
@@ -71,7 +76,39 @@ class _Details(HTMLParser):
             if len(self.cells) != 7 or self.headers[6:] != ["Fluxo Contínuo"]:
                 raise PortalError("unexpected_columns")
             self.rows.append(self.cells)
+        elif self.cells and ("Valor Consumo" in self.headers or "Valor Rateio" in self.headers):
+            self.summary()
         self.cells = []
+
+    def summary(self) -> None:
+        expected = [
+            "Data Leitura",
+            "Dias Lidos",
+            "Consumo em M³",
+            "Consumo Diário em M³",
+            "Valor Consumo",
+            "Valor Rateio",
+            "Valor Total",
+            "Detalhes do Consumo",
+        ]
+        if self.headers != expected or len(self.cells) != len(expected):
+            _LOG.warning("Hidroluz unexpected summary layout; ignoring financial row")
+            return
+        try:
+            end = date.fromisoformat(self.cells[0])
+        except ValueError:
+            _LOG.warning("Hidroluz invalid summary date")
+            return
+        try:
+            amount = self.cells[4]
+            if not re.fullmatch(r"[0-9]{1,12}(?:[.,][0-9]{1,2})?", amount):
+                raise PortalError("invalid_amount")
+            entry = (_volume(self.cells[2]), int(Decimal(amount.replace(",", ".")) * 100))
+            if self.summaries.get(end, entry) != entry:
+                raise PortalError("ambiguous_summary")
+            self.summaries[end] = entry
+        except PortalError:
+            self.summaries[end] = None
 
 
 def _volume(value: str) -> Decimal:
@@ -90,6 +127,8 @@ class Period:
     current: Decimal
     consumption: Decimal
     continuous: bool
+    amount_cents: int | None = None
+    billing_conflict: bool = False
 
     def observation(self, meter_id: int) -> Reading:
         return Reading(
@@ -140,7 +179,20 @@ def parse(html: str) -> list[Period]:
         periods[key] = item
     if not periods:
         raise PortalError("no_details_or_login_rejected")
-    return sorted(periods.values(), key=lambda item: item.end)
+    result: list[Period] = []
+    for period in sorted(periods.values(), key=lambda item: item.end):
+        if period.end in parser.summaries:
+            summary = parser.summaries[period.end]
+            if (
+                summary is None
+                or summary[0] != period.consumption
+                or sum(p.end == period.end for p in periods.values()) != 1
+            ):
+                period = replace(period, billing_conflict=True)
+            else:
+                period = replace(period, amount_cents=summary[1])
+        result.append(period)
+    return result
 
 
 async def fetch(path: Path, transport: httpx.AsyncBaseTransport | None = None) -> list[Period]:
@@ -163,6 +215,24 @@ class Outcome:
     repeated: int = 0
     skipped: int = 0
     conflicts: int = 0
+
+
+def _import_charge(store: BillingStore, period: Period) -> None:
+    if period.billing_conflict:
+        raise PortalError("unmatched_summary")
+    if period.amount_cents is None:
+        return
+    reference = f"hidroluz:{period.serial}:{period.end.isoformat()}"
+    history = store.history(CostSource.PROVIDER, reference)
+    if history:
+        last = history[-1]
+        if last.amount_cents != period.amount_cents:
+            store.record(
+                replace(last, revision=last.revision + 1, amount_cents=period.amount_cents)
+            )
+        return
+    cycle_id = store.add_cycle(Cycle(period.start, period.end))
+    store.record(Charge(CostSource.PROVIDER, reference, 1, period.amount_cents, cycle_id))
 
 
 def ingest(tracker: Tracker, settings: Settings, periods: list[Period]) -> Outcome:
@@ -191,6 +261,7 @@ def ingest(tracker: Tracker, settings: Settings, periods: list[Period]) -> Outco
     if max(p.end for p in matches) < max(p.end for p in periods):
         _LOG.warning("Hidroluz newer period for another serial: review possible meter change")
     outcome = Outcome()
+    store = BillingStore(tracker.engine, settings.unit, settings.channel)
     for period in matches:
         item = period.observation(meter.id)
         if item.measured < meter.installed or item.measured > datetime.now(UTC):
@@ -208,6 +279,11 @@ def ingest(tracker: Tracker, settings: Settings, periods: list[Period]) -> Outco
                     _LOG.warning("Hidroluz continuous flow reported")
             else:
                 outcome.repeated += 1
+            try:
+                _import_charge(store, period)
+            except ValueError:
+                outcome.conflicts += 1
+                _LOG.warning("Hidroluz individual charge requires review")
     return outcome
 
 

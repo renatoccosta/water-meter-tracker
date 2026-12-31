@@ -9,6 +9,7 @@ Stage 0 requires an isolated container and a credential-free GET /health returni
 - Produce rebuildable hourly statistics. Assign each delta to the hour of the ending measurement. Do not interpolate. Correct affected history after edits and recover from interrupted syncs.
 - Support fixed and tiered tariffs with effective dates, separate estimates from invoices and validate Energy dashboard support before exporting costs.
 - Preserve [provider amounts and individual invoices](billing.md) independently from calculated estimates. Keep common-area charges out of individual usage costs.
+- Import Hidroluz individual consumption charges from the same polling response, matching date and volume. Never persist allocation or portal totals.
 - Select one individual cost per matched cycle: reconciled invoice, then provider consumption charge, then estimate. Never add allocation or enable parallel HA pricing. See [ADR 0014](decisions/0014-billing.md).
 - Poll provider adapters for delayed readings. Secure credentials, report communication failures and preserve available leak or continuous-flow alerts. Investigate Hidroluz access before choosing a transport.
 

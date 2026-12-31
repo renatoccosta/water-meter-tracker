@@ -22,10 +22,26 @@ The worker sends one HTTPS form POST per poll with certificate verification, no 
 
 Only the current physical index is submitted. The previous index and usage are a consistency check and are stored with the period start and continuous-flow flag in the reading metadata. The period end is the external identifier within a meter and adapter. The portal gives a date only. The adapter uses noon in America/Sao_Paulo and marks the time estimated. Future estimates and periods ending before installation are skipped. Retired meters are outside this worker's scope.
 
-Replaying a page does not duplicate readings. A changed period, reset, register decrease or disagreement is reported for review. Existing history is never overwritten automatically. The worker warns on newly accepted continuous-flow flags. This is a provider indication, not an independent leak detector. No costs are imported. See [ADR 0012](decisions/0012-hidroluz.md).
+Replaying a page does not duplicate readings. A changed period, reset, register decrease or disagreement is reported for review. Existing history is never overwritten automatically. The worker warns on newly accepted continuous-flow flags. This is a provider indication, not an independent leak detector. Release 0.2.0 does not import costs. See [ADR 0012](decisions/0012-hidroluz.md).
 
 ## Credential file example
 
 Use the [synthetic template](../examples/hidroluz/credentials.example.json) as a reference. Edit only the private copy at `private/hidroluz.json`. Set `WMT_HIDROLUZ_SECRET_PATH=./private/hidroluz.json` in the local untracked .env file. The JSON is plaintext. Protect its parent directory (0700) and grant only the owner and the container UID access to the file. On Linux with setfacl available, use `setfacl -m u:10001:r-- private/hidroluz.json` on an owner-only file. Editors that replace files on save can drop this ACL. Recheck access after editing and recreate the application container when rotating a bind-mounted file.
 
 The portal login selects the account. The serial selects the meter inside that account. Even a single-meter account can include a previous installation after a replacement. Serial matching keeps readings from different registers out of the same installation.
+
+## Individual costs (development, stage 9.5)
+
+The same login response contains summary and detail tables. Match one distinct
+detail per closing date and verify its volume against the summary. Only Valor
+Consumo is parsed as BRL cents (zero allowed, at most two decimal places).
+Neither allocation nor total is stored. Missing summaries leave readings intact.
+Unexpected layouts are logged; invalid amounts, ambiguous matches and overlapping
+cycles require review. Never infer a charge from a chart or filename.
+
+New and replayed eligible readings can both receive a charge. The first accepted
+charge creates or reuses the exact measurement cycle. A changed amount appends
+a revision under the serial and closing date, preserving any subsequent manual
+cycle assignment. Missing rows never delete evidence. Reading and financial
+writes are separate: the next replay can finish a partial import. Reading
+counters do not count financial revisions. No Energy costs are published yet.
