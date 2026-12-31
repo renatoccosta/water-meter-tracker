@@ -1,0 +1,218 @@
+# Use the same WMT unit/channel and secret as the Costs tab.
+input_select:
+  wmt_bill_cycle:
+    name: Ciclo de medição
+    options: ["Atualize os ciclos"]
+input_text:
+  wmt_bill_details:
+    name: WMT invoice summary
+    initial: ""
+    max: 255
+  wmt_bill_loaded:
+    name: WMT invoice edit target
+    initial: ""
+    max: 255
+  wmt_bill_amount:
+    name: Valor individual (R$)
+    initial: ""
+    max: 19
+  wmt_bill_month:
+    name: Competência (AAAA-MM)
+    initial: ""
+    max: 7
+  wmt_bill_due:
+    name: Vencimento (AAAA-MM-DD)
+    initial: ""
+    max: 10
+input_boolean:
+  wmt_bill_average:
+    name: Cobrança por média
+    initial: false
+
+rest_command:
+  wmt_bill_list:
+    url: http://127.0.0.1:18081/api/v1/billing/cycles
+    headers: &auth
+      Authorization: !secret wmt_authorization
+  wmt_bill_get:
+    url: "http://127.0.0.1:18081/api/v1/billing/cycles/{{ key }}"
+    headers: *auth
+  wmt_bill_preview:
+    url: "http://127.0.0.1:18081/api/v1/billing/cycles/{{ key }}/preview"
+    headers: *auth
+  wmt_bill_create:
+    url: http://127.0.0.1:18081/api/v1/billing/invoices
+    method: POST
+    headers: *auth
+    content_type: application/json
+    payload: "{{ body | to_json }}"
+  wmt_bill_correct:
+    url: "http://127.0.0.1:18081/api/v1/billing/invoices/{{ revision }}"
+    method: PUT
+    headers: *auth
+    content_type: application/json
+    payload: "{{ body | to_json }}"
+
+rest:
+  - resource: http://127.0.0.1:18081/api/v1/billing/pending
+    headers: *auth
+    scan_interval: 300
+    sensor:
+      - name: WMT Billing Pending
+        unique_id: wmt_billing_pending
+        value_template: "{{ value_json.unmatched | count }}"
+        json_attributes: [awaiting_invoice, discrepancies, conflicts]
+
+script:
+  wmt_bill:
+    alias: Hidrômetro - Faturamento
+    mode: single
+    sequence:
+      - variables:
+          selection: "{{ states('input_select.wmt_bill_cycle') }}"
+          key: "{{ selection.split(' ')[0] | int(0) }}"
+          notice: &notice
+            title: Faturamento
+            notification_id: wmt_bill
+      - if: "{{ operation == 'refresh' }}"
+        then:
+          - action: rest_command.wmt_bill_list
+            response_variable: listing
+            continue_on_error: true
+          - if: "{{ listing is not defined or listing.status != 200 }}"
+            then:
+              - action: persistent_notification.create
+                data: {<<: *notice, message: "Não foi possível consultar os ciclos."}
+              - stop: API unavailable
+          - action: input_select.set_options
+            target: {entity_id: input_select.wmt_bill_cycle}
+            data:
+              options: >-
+                {% set ns = namespace(rows=[]) %}
+                {% for r in listing.content if r.awaiting_invoice or r.evidence.invoices %}
+                  {% set ns.rows = ns.rows + [r.id|string ~ ' · ' ~ r.cycle.start ~ ' a ' ~ r.cycle.end ~ (' · Faturado' if r.evidence.invoices else ' · Pendente')] %}
+                {% endfor %}
+                {{ ns.rows or ['Nenhum ciclo encerrado'] }}
+          - action: input_text.set_value
+            target: {entity_id: input_text.wmt_bill_loaded}
+            data: {value: ""}
+          - action: homeassistant.update_entity
+            target: {entity_id: sensor.wmt_billing_pending}
+          - stop: Refreshed
+      - if: "{{ key <= 0 or operation not in ['load','preview','create','correct'] }}"
+        then:
+          - action: persistent_notification.create
+            data: {<<: *notice, message: "Atualize e selecione um ciclo."}
+          - stop: Select a cycle
+      - action: rest_command.wmt_bill_get
+        data: {key: "{{ key }}"}
+        response_variable: detail
+        continue_on_error: true
+      - if: "{{ detail is not defined or detail.status != 200 or detail.content.ambiguous }}"
+        then:
+          - action: persistent_notification.create
+            data: {<<: *notice, message: "Ciclo indisponível ou cobranças em conflito. Confira antes de continuar."}
+          - stop: Cannot edit
+      - variables:
+          row: "{{ detail.content }}"
+          bill: "{{ row.evidence.invoices | first | default(none) }}"
+          version: "{{ bill.revision if bill else 0 }}"
+          ref: "{{ bill.reference if bill else 'cycle-' ~ key }}"
+          target_id: "{{ key ~ ':' ~ version ~ ':' ~ ref }}"
+      - if: "{{ operation == 'load' }}"
+        then:
+          - action: input_text.set_value
+            target: {entity_id: input_text.wmt_bill_loaded}
+            data: {value: ""}
+          - action: input_text.set_value
+            target: {entity_id: input_text.wmt_bill_amount}
+            data:
+              value: "{{ '%d,%02d' | format(bill.amount_cents // 100, bill.amount_cents % 100) if bill else '' }}"
+          - action: input_text.set_value
+            target: {entity_id: input_text.wmt_bill_month}
+            data:
+              value: "{{ bill.competence[:7] if bill and bill.competence else '' }}"
+          - action: input_text.set_value
+            target: {entity_id: input_text.wmt_bill_due}
+            data:
+              value: "{{ bill.due if bill and bill.due else '' }}"
+          - action: "input_boolean.turn_{{ 'on' if bill and bill.average else 'off' }}"
+            target: {entity_id: input_boolean.wmt_bill_average}
+          - action: input_text.set_value
+            target: {entity_id: input_text.wmt_bill_loaded}
+            data: {value: "{{ target_id }}"}
+          - action: input_text.set_value
+            target: {entity_id: input_text.wmt_bill_details}
+            data:
+              value: >-
+                {% macro brl(v) %}{{ "R$ %d,%02d" | format(v // 100,v % 100) if v is not none else "—" }}{% endmacro %}
+                {% set e = row.evidence.estimate %}
+                Consumo: {{ ("%d,%06d" | format(e.volume_ml // 1000000,e.volume_ml % 1000000)).rstrip("0").rstrip(",") ~ " m³" if e and e.has_closing_reading else "—" }} ·
+                Estimativa: {{ brl(e.amount_cents if e and e.has_closing_reading else none) }} ·
+                Hidroluz: {{ brl(row.evidence.providers[0].amount_cents if row.evidence.providers else none) }} ·
+                Fatura: {{ brl(bill.amount_cents if bill else none) }} ·
+                Diferença: {% set diff = row.invoice_minus_provider_cents %}{{ "−" if diff is not none and diff < 0 else "" }}{{ brl(diff | abs if diff is not none else none) }}
+          - stop: Loaded
+      - if: >-
+          {{ states('input_text.wmt_bill_loaded') != target_id or
+             states('input_select.wmt_bill_cycle') != selection or
+             (operation == 'create' and bill is not none) or
+             (operation == 'correct' and bill is none) }}
+        then:
+          - action: persistent_notification.create
+            data: {<<: *notice, message: "Carregue o ciclo novamente e confira se deve registrar ou corrigir."}
+          - stop: Stale or incorrect target
+      - if: "{{ operation == 'preview' }}"
+        then:
+          - action: rest_command.wmt_bill_preview
+            data: {key: "{{ key }}"}
+            response_variable: preview
+            continue_on_error: true
+          - if: "{{ preview is defined and preview.status == 200 }}"
+            then:
+              - action: input_text.set_value
+                target: {entity_id: input_text.wmt_bill_amount}
+                data:
+                  value: "{{ '%d,%02d' | format(preview.content.amount_cents // 100, preview.content.amount_cents % 100) }}"
+            else:
+              - action: persistent_notification.create
+                data: {<<: *notice, message: "Valor Hidroluz indisponível. Nenhuma alteração."}
+          - stop: Preview only
+      - variables:
+          raw: "v{{ states('input_text.wmt_bill_amount') | trim | replace('.', ',') }}"
+          month: "{{ states('input_text.wmt_bill_month') | trim }}"
+          due: "{{ states('input_text.wmt_bill_due') | trim }}"
+      - if: >-
+          {{ not (raw[1:] is match('^[0-9]{1,16}(,[0-9]{1,2})?$')) or
+             (month and not (month is match('^[0-9]{4}-[0-9]{2}$'))) or
+             (due and not (due is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) }}
+        then:
+          - action: persistent_notification.create
+            data: {<<: *notice, message: "Confira o valor em reais, a competência e o vencimento."}
+          - stop: Invalid form
+      - variables:
+          body: >-
+            {% set parts = raw[1:].split(',') %}
+            {{ dict(reference=ref, cycle_id=key, amount_cents=parts[0]|int * 100 + ((parts[1]|default('') ~ '00')[:2]|int),
+                    competence=month ~ '-01' if month else none, due=due or none,
+                    average=is_state('input_boolean.wmt_bill_average','on')) }}
+      - action: "rest_command.wmt_bill_{{ operation }}"
+        data: {body: "{{ body }}", revision: "{{ version + 1 }}"}
+        response_variable: saved
+        continue_on_error: true
+      - action: persistent_notification.create
+        data:
+          <<: *notice
+          message: >-
+            {% if saved is defined and saved.status == 200 %}
+              Fatura salva para o ciclo {{ key }}. Revisão {{ saved.content.revision }}.
+            {% else %}
+              Não foi possível confirmar a gravação. Atualize e confira o ciclo antes de tentar novamente.
+            {% endif %}
+      - if: "{{ saved is defined and saved.status == 200 }}"
+        then:
+          - action: input_text.set_value
+            target: {entity_id: input_text.wmt_bill_loaded}
+            data: {value: ""}
+          - action: homeassistant.update_entity
+            target: {entity_id: [sensor.wmt_billing_pending, sensor.wmt_costs]}

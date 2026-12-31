@@ -26,7 +26,8 @@
      - **9.6.1** [Financial REST API](billing-api.md) complete in development; tested independently of HA.
      - **9.6.2** [Financial MQTT Discovery](integrations.md#financial-mqtt-sensors-development-962) complete in development; no automatic cost statistics.
      - **9.6.3** [Costs tab](billing-api.md#home-assistant-costs-tab-development) complete in development.
-     - **9.6.4–5** Invoicing and Tariffs tabs. Provider autofill with explicit confirmation; two-tier HA editor, variable tiers in REST.
+     - **9.6.4** [Invoicing tab](billing-api.md#home-assistant-invoicing-tab-development) complete in development. Provider autofill requires explicit confirmation.
+     - **9.6.5** Tariffs tab: two-tier HA editor, variable tiers in REST.
      - **9.6.6** Notify on new provider charges, invoice discrepancies, missing tariffs and tier changes. Pending invoice reminders off by default.
      - **9.6.7** Isolated HA and MQTT verification.
    - **9.7** External cost statistics.

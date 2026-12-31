@@ -1,0 +1,82 @@
+type: vertical-stack
+cards:
+  - type: markdown
+    title: Faturamento
+    content: |
+      Atualize os ciclos, escolha o período de medição e toque em **Carregar ciclo**.
+      Confira apenas a água individual do boleto, sem rateio.
+  - type: entities
+    entities:
+      - entity: input_select.wmt_bill_cycle
+  - type: horizontal-stack
+    cards:
+      - type: button
+        name: Atualizar ciclos
+        icon: mdi:refresh
+        tap_action:
+          action: perform-action
+          perform_action: script.wmt_bill
+          data: {operation: refresh}
+      - type: button
+        name: Carregar ciclo
+        icon: mdi:calendar-search
+        tap_action:
+          action: perform-action
+          perform_action: script.wmt_bill
+          data: {operation: load}
+  - type: markdown
+    content: |
+      {% set key = states('input_select.wmt_bill_cycle').split(' ')[0] %}
+      {% if states('input_text.wmt_bill_loaded').startswith(key ~ ':') %}
+      {{ states('input_text.wmt_bill_details') }}
+      {% else %}
+      Carregue o ciclo selecionado antes de editar.
+      {% endif %}
+  - type: entities
+    show_header_toggle: false
+    entities:
+      - input_text.wmt_bill_month
+      - input_text.wmt_bill_due
+      - input_text.wmt_bill_amount
+      - input_boolean.wmt_bill_average
+  - type: button
+    name: Usar valor Hidroluz
+    icon: mdi:content-copy
+    tap_action:
+      action: perform-action
+      perform_action: script.wmt_bill
+      data: {operation: preview}
+  - type: horizontal-stack
+    cards:
+      - type: button
+        name: Registrar fatura
+        icon: mdi:receipt-text-plus
+        tap_action:
+          action: perform-action
+          perform_action: script.wmt_bill
+          data: {operation: create}
+          confirmation:
+            text: Registrar o valor individual para o ciclo carregado?
+      - type: button
+        name: Corrigir fatura
+        icon: mdi:receipt-text-edit
+        tap_action:
+          action: perform-action
+          perform_action: script.wmt_bill
+          data: {operation: correct}
+          confirmation:
+            text: Criar nova revisão da fatura com os dados do formulário?
+  - type: markdown
+    title: Pendências
+    content: |
+      {% set s = 'sensor.wmt_billing_pending' %}
+      {% if has_value(s) %}
+      | Situação | Quantidade |
+      |:--|--:|
+      | Aguardando fatura | {{ state_attr(s,'awaiting_invoice') | count }} |
+      | Divergências | {{ state_attr(s,'discrepancies') | count }} |
+      | Conflitos | {{ state_attr(s,'conflicts') | count }} |
+      | Sem associação | {{ states(s) }} |
+      {% else %}
+      Consulta indisponível.
+      {% endif %}

@@ -85,3 +85,35 @@ Only estimates with a closing reading supply complete volume and estimate
 columns. A partial selected estimate is labeled; missing data is not zero.
 The difference is invoice minus provider for the same cycle, not a difference
 between independent latest MQTT sensors.
+
+## Home Assistant Invoicing tab (development)
+
+Install [invoices-package.yaml](../examples/home-assistant/invoices-package.yaml)
+as a separate package alongside Costs. Replace all lab URLs with the same
+trusted WMT instance, using its configured unit and channel. Reuse the local
+authorization secret. Place [invoices.yaml](../examples/home-assistant/invoices.yaml)
+beside the dashboard and add this view:
+
+```yaml
+  - title: Faturamento
+    path: faturamento
+    icon: mdi:receipt-text
+    cards:
+      - !include invoices.yaml
+```
+
+Use **Atualizar ciclos**, select a period and **Carregar ciclo**. The selector
+shows pending and billed periods, newest first. Loading discards unsaved edits.
+Enter the individual charge in reais (comma or dot, no grouping, at most two
+decimal places), optional competence (YYYY-MM), optional due date (YYYY-MM-DD)
+and the average-billing flag. **Usar valor Hidroluz** only copies a matched
+individual amount. Check the amount against the invoice, then explicitly
+confirm **Registrar fatura** or **Corrigir fatura**. A correction submits the
+entire form as a new revision. Blank optional fields clear previous values.
+
+Refresh the list after saving. REST sensors may take up to five minutes to
+reflect updates. If a request times out, reload before retrying. The form
+uses one invoice per cycle and a stable cycle-based reference for new entries.
+Resolve competing documents or unmatched invoices via REST, not by creating
+another invoice. The helpers and notifications are shared across HA sessions:
+restrict access to trusted operators and edit from one session at a time.

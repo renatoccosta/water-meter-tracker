@@ -32,6 +32,8 @@ async def check_dashboard() -> None:
             await ws.send_json({"id": 1, "type": "lovelace/config", "url_path": "water-meter"})
             config = (await ws.receive_json())["result"]
             cost_cards.extend(c["content"] for c in config["views"][2]["cards"][0]["cards"])
+            invoices = config["views"][3]["cards"][0]["cards"]
+            assert all("confirmation" in c["tap_action"] for c in invoices[-2]["cards"])
             diagnostics = config["views"][1]["cards"][0]["cards"]
             assert diagnostics[2]["tap_action"]["perform_action"] == "script.wmt_poll"
             cards = config["views"][0]["cards"][0]["cards"]
