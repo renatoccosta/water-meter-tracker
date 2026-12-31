@@ -32,7 +32,7 @@
      - **9.6.7** [Integrated verification](development.md#stage-96-financial-integration-lab) passed with disposable HA, MQTT and Chromium at 390 and 1280 px.
    - **9.7** External cost statistics.
      - **9.7.1** [Attribution policy](decisions/0016-cost-statistics.md) accepted; [acceptance plan](cost-statistics.md) documented.
-     - **9.7.2** Exact financial allocation and rounding.
+     - **9.7.2** Exact interval allocation and largest-remainder rounding complete in development.
      - **9.7.3** Hourly cost reconstruction.
      - **9.7.4** Persistence and synchronization checkpoints.
      - **9.7.5** WebSocket cost delivery.

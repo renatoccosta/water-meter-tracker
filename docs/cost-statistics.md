@@ -1,10 +1,29 @@
 # External cost statistics — acceptance plan
 
-Stage 9.7.1 specifies [ADR 0016](decisions/0016-cost-statistics.md). The cases
-below are requirements for subsequent stages, not completed integration tests.
+Stage 9.7.1 specifies [ADR 0016](decisions/0016-cost-statistics.md). Interval allocation is implemented in development. Hourly reconstruction,
+delivery and Energy validation remain pending.
 Use synthetic streams, disposable HA and authenticated public APIs only.
 
 ## 9.7.2 — Allocation
+
+The [allocation engine](../src/water_meter_tracker/allocation.py) returns
+UTC interval-end shares in integer cents, not hourly statistics. Each share
+identifies its basis: tariff, volume, fixed fee or closure. The result retains
+the selected source and average-billing flag. See [tests](../tests/unit/test_allocation.py).
+
+- Call `allocate_open` for provisional variable increments only.
+- Call `allocate_closed` with the reconciled result. Complete estimates supply
+  weights and the last reading instant. If all tariff weights vanish, measured
+  volumes supply the weights. Without a complete estimate, supply a confirmed
+  closing instant and any reliable cycle-local (aware datetime, mL) pairs;
+  partial estimates alone cannot establish a closed total. With no usable
+  volume, allocate a confirmed charge entirely at closure.
+- The nominal fixed component comes from the estimate if available. Supply
+  `fixed_cents` for a separately known split. Explicit zero overrides the fee.
+  An uncertain split below the fee, unknown closure, ambiguous selection or
+  missing amount raises `UnresolvedCost`; never convert it to a zero share.
+  The caller must not guess closure times from date-only evidence.
+
 
 | Scenario | Expected result |
 |---|---|
