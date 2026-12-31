@@ -10,6 +10,8 @@ Self-hosted residential water meter tracking for homes with occasional readings.
 
 ## Operator guides
 
+- [Costs tab (development)](docs/billing-api.md#home-assistant-costs-tab-development)
+
 - [Install, monitor, upgrade and recover](docs/operations.md)
 - [Register a meter and set up the Home Assistant dashboard](docs/manual-entry.md)
 - [Configure outputs](docs/integrations.md) and [switch Energy sources](docs/history.md#energy-cutover-checklist)

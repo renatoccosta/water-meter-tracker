@@ -9,6 +9,7 @@ authorization boundaries. Use consistent spelling; streams may precede meters.
 | Method | Relative path | Purpose |
 |---|---|---|
 | GET | /summary | BRL, local date, active tariff, current estimate, marginal tier, last closed cycle and pending items |
+| GET | /costs | Compact read-only dashboard: current estimate, marginal tier and up to 12 closed cycles, newest first |
 | GET | /pending | Closed cycle IDs awaiting invoices, discrepancies, conflicts and unlinked evidence |
 | GET, POST | /tariffs | All tariff versions in effective order; add one version |
 | GET, POST | /cycles | Newest first with reconciliation; register an explicit period |
@@ -57,3 +58,30 @@ Errors: 401 invalid token, 503 API disabled, 404 unknown cycle or missing
 preview, 409 conflicting revision, overlapping cycle, tariff conflict or
 ambiguous preview, 422 invalid input. An unavailable estimate is reported in
 current_error or evidence.estimate_error and does not suppress actual charges.
+
+## Home Assistant Costs tab (development)
+
+Copy [costs-package.yaml](../examples/home-assistant/costs-package.yaml) and
+[costs.yaml](../examples/home-assistant/costs.yaml) alongside the manual entry
+examples. Include the former as a separate Home Assistant package. Set the
+reachable API address, reuse the private `wmt_authorization` secret and select
+the same unit and channel as MQTT. Add this view to the dashboard's views list:
+
+```yaml
+  - title: Custos
+    path: custos
+    icon: mdi:cash
+    cards:
+      - !include costs.yaml
+```
+
+Verify that the REST sensor is named `sensor.wmt_costs` or adjust the cards.
+The cards use native Markdown and a single authenticated snapshot every five
+minutes. No MQTT or HACS dependency. The sensor exposes financial history to HA;
+restrict access accordingly. The snapshot excludes document references and
+individual reading timestamps. Amounts are integer cents and volumes mL.
+The date column is the measurement end date, not the invoice month.
+Only estimates with a closing reading supply complete volume and estimate
+columns. A partial selected estimate is labeled; missing data is not zero.
+The difference is invoice minus provider for the same cycle, not a difference
+between independent latest MQTT sensors.

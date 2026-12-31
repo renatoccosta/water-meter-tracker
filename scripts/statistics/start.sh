@@ -5,7 +5,11 @@ package=""
 card=""
 diagnostics=""
 alerts=""
+costs=""
+cost_package=""
 if [ "${1:-}" = manual ]; then
+    costs=$(cat ../../examples/home-assistant/costs.yaml)
+    cost_package=$(cat ../../examples/home-assistant/costs-package.yaml)
     diagnostics=$(cat ../../examples/home-assistant/diagnostics.yaml)
     alerts=$(cat ../../examples/home-assistant/alerts.yaml)
     card=$(cat ../../examples/home-assistant/dashboard.yaml)
@@ -38,6 +42,8 @@ if [ -n "$2" ]; then
     printf "%s\n" "$3" >card.yaml
     printf "%s\n" "$4" >diagnostics.yaml
     printf "%s\n" "$5" >alerts.yaml
+    echo "$6" >costs.yaml
+    echo "$7" >costs-package.yaml
     cat >>configuration.yaml <<CONFIG
 lovelace:
   dashboards:
@@ -54,12 +60,16 @@ views:
   - title: Diagnostics
     cards:
       - !include diagnostics.yaml
+  - title: Custos
+    path: custos
+    cards:
+      - !include costs.yaml
 CONFIG
     echo "wmt_authorization: Bearer disposable-lab-only" >secrets.yaml
-    sed -i "/^homeassistant:/a\  packages:\n    water_meter: !include water_meter.yaml\n    alerts: !include alerts.yaml" configuration.yaml
+    sed -i "/^homeassistant:/a\  packages:\n    water_meter: !include water_meter.yaml\n    costs: !include costs-package.yaml\n    alerts: !include alerts.yaml" configuration.yaml
 fi
 mkdir -p custom_components/lab
 echo "{\"domain\":\"lab\",\"name\":\"Disposable lab\",\"version\":\"1.0.0\",\"codeowners\":[],\"documentation\":\"https://example.org/\"}" > custom_components/lab/manifest.json
 printf "%s\\n" "$1" >custom_components/lab/__init__.py
 exec python -m homeassistant --config /config --skip-pip
-' lab "$(cat lab.py)" "$package" "$card" "$diagnostics" "$alerts"
+' lab "$(cat lab.py)" "$package" "$card" "$diagnostics" "$alerts" "$costs" "$cost_package"

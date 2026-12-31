@@ -1,0 +1,17 @@
+# Configure the WMT unit and channel or supply them in the query string.
+rest:
+  - resource: http://127.0.0.1:18081/api/v1/billing/costs
+    headers:
+      Authorization: !secret wmt_authorization
+    scan_interval: 300
+    sensor:
+      - name: WMT Costs
+        unique_id: wmt_costs
+        value_template: "{{ value_json.as_of }}"
+        json_attributes:
+          - current
+          - current_error
+          - tier
+          - rate_brl
+          - remaining_m3
+          - history

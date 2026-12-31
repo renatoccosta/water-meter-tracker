@@ -14,7 +14,7 @@ trap cleanup EXIT
 trap 'exit 1' INT TERM
 lab=$(sh start.sh manual "$network")
 api=$(docker run -d --rm --network "container:$lab" --cap-drop ALL \
-    --tmpfs /data:uid=10001,gid=10001 -e WMT_API_TOKEN=disposable-lab-only "$image" \
+    --tmpfs /data:uid=10001,gid=10001 -e WMT_UNIT=lab -e WMT_API_TOKEN=disposable-lab-only "$image" \
     uvicorn water_meter_tracker.main:app --app-dir src --host 127.0.0.1 --port 18081)
 docker exec -i "$lab" python - < onboard.py
 docker exec -i "$lab" python - < manual.py || {

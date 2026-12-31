@@ -1,5 +1,7 @@
 """Read models shared by financial clients."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -78,7 +80,22 @@ class Billing:
         return [self.detail(k) for k, c in self.store.cycles().items() if c.end <= self.today]
 
     def summary(self) -> Summary:
+        return self._summary(self.closed())
+
+    def costs(self) -> Costs:
         closed = self.closed()
+        s = self._summary(closed)
+        return Costs(
+            s.as_of,
+            s.current,
+            s.current_error,
+            s.tier,
+            s.rate_brl,
+            s.remaining_m3,
+            [cost_row(v) for v in reversed(closed[-12:])],
+        )
+
+    def _summary(self, closed: list[CycleView]) -> Summary:
         last = closed[-1] if closed else None
         start = next(
             (c.start for c in self.store.cycles().values() if c.start <= self.today < c.end),
@@ -144,3 +161,62 @@ class Billing:
             [v.id for v in closed if v.ambiguous],
             self.store.current_charges(None),
         )
+
+
+@dataclass(frozen=True)
+class CostRow:
+    end: date
+    start: date
+    volume_ml: int | None
+    estimate_cents: int | None
+    provider_cents: int | None
+    invoice_cents: int | None
+    selected_cents: int | None
+    source: CostSource | None
+    difference_cents: int | None
+    status: str
+    average: bool
+
+
+def cost_row(view: CycleView) -> CostRow:
+    r = view.evidence
+    estimate = r.estimate
+    complete = estimate if estimate and estimate.has_closing_reading else None
+    invoice = next(iter(r.invoices)) if len(r.invoices) == 1 else None
+    provider = next(iter(r.providers)) if len(r.providers) == 1 else None
+    if view.ambiguous:
+        status = "conflict"
+    elif view.invoice_minus_provider_cents:
+        status = "discrepancy"
+    elif invoice:
+        status = "billed"
+    elif view.source == CostSource.ESTIMATE and not complete:
+        status = "partial"
+    elif view.source is None:
+        status = "unknown"
+    else:
+        status = "awaiting_invoice"
+    return CostRow(
+        view.cycle.end,
+        view.cycle.start,
+        complete.volume_ml if complete else None,
+        complete.amount_cents if complete else None,
+        provider.amount_cents if provider else None,
+        invoice.amount_cents if invoice else None,
+        view.amount_cents,
+        view.source,
+        view.invoice_minus_provider_cents,
+        status,
+        invoice.average if invoice else False,
+    )
+
+
+@dataclass(frozen=True)
+class Costs:
+    as_of: date
+    current: OpenEstimate | None
+    current_error: str | None
+    tier: int | None
+    rate_brl: Decimal | None
+    remaining_m3: Decimal | None
+    history: list[CostRow]

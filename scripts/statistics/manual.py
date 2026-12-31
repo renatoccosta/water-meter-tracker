@@ -2,7 +2,7 @@
 
 import asyncio
 from pathlib import Path
-from time import time
+from time import sleep, time
 
 import aiohttp
 import requests
@@ -20,6 +20,9 @@ def action(service: str, **data: str) -> None:
     response.raise_for_status()
 
 
+cost_cards: list[str] = []
+
+
 async def check_dashboard() -> None:
     async with aiohttp.ClientSession() as client:
         async with client.ws_connect("http://127.0.0.1:8123/api/websocket") as ws:
@@ -28,6 +31,7 @@ async def check_dashboard() -> None:
             assert (await ws.receive_json())["type"] == "auth_ok"
             await ws.send_json({"id": 1, "type": "lovelace/config", "url_path": "water-meter"})
             config = (await ws.receive_json())["result"]
+            cost_cards.extend(c["content"] for c in config["views"][2]["cards"][0]["cards"])
             diagnostics = config["views"][1]["cards"][0]["cards"]
             assert diagnostics[2]["tap_action"]["perform_action"] == "script.wmt_poll"
             cards = config["views"][0]["cards"][0]["cards"]
@@ -83,3 +87,52 @@ action("script/wmt_submit", operation="delete")
 assert tracker.get(readings, timeout=5).json() == []
 assert len(tracker.get(readings + "?history=true", timeout=5).json()) == 3
 print("Dashboard, current time, list, manual entry, local time, correction and deletion OK")
+
+billing = "http://127.0.0.1:18081/api/v1/billing/"
+
+
+def render_costs() -> list[str]:
+    action("homeassistant/update_entity", entity_id="sensor.wmt_costs")
+    result = []
+    for template in cost_cards:
+        response = ha.post(
+            "http://127.0.0.1:8123/api/template", json={"template": template}, timeout=10
+        )
+        assert response.ok, response.text
+        result.append(response.text)
+    return result
+
+
+assert "primeiro ciclo" in render_costs()[0]
+tracker.post(
+    billing + "tariffs",
+    json={
+        "effective": "2024-01-01",
+        "name": "Lab",
+        "fixed_cents": 150,
+        "tiers": [{"upper_m3": "10", "rate_brl": "2.00"}],
+    },
+    timeout=5,
+).raise_for_status()
+for day, value in [(1, "10"), (2, "12"), (3, "13.500")]:
+    tracker.post(
+        readings, json={"measured": f"2024-02-0{day}T10:00:00Z", "volume": value}, timeout=5
+    ).raise_for_status()
+tracker.post(
+    billing + "cycles", json={"start": "2024-02-01", "end": "2024-02-02"}, timeout=5
+).raise_for_status()
+tracker.post(
+    billing + "invoices", json={"reference": "lab", "amount_cents": 0, "cycle_id": 1}, timeout=5
+).raise_for_status()
+# REST coordinator coalesces consecutive manual refreshes.
+action("homeassistant/update_entity", entity_id="sensor.wmt_costs")
+for _ in range(30):
+    sensor = ha.get("http://127.0.0.1:8123/api/states/sensor.wmt_costs", timeout=5).json()
+    if sensor["attributes"].get("history"):
+        break
+    sleep(1)
+current, last, history = render_costs()
+assert "4,50" in current and "1,5 m³" in current, current
+assert "5,50" in last and "0,00" in last and "Faturado" in last, last
+assert "02/02/2024" in history and "Fatura" in history, history
+print("Costs REST sensor and three HA-rendered templates OK")

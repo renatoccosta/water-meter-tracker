@@ -1,0 +1,64 @@
+type: vertical-stack
+cards:
+  - type: markdown
+    title: Ciclo atual
+    content: |
+      {% set s = 'sensor.wmt_costs' %}
+      {% set c = state_attr(s, 'current') %}
+      {% set error = state_attr(s, 'current_error') %}
+      {% if not has_value(s) %}
+      Serviço financeiro indisponível.
+      {% elif not c %}
+      {{ {'missing_cycle': 'Aguardando o primeiro ciclo.', 'missing_tariff': 'Cadastre uma tarifa para este ciclo.', 'missing_cycle_baseline': 'Falta a leitura de abertura.', 'mid_cycle_tariff_change': 'Confira o reajuste durante o ciclo.', 'volume_outside_tariff': 'Consumo fora das faixas cadastradas.'}.get(error, 'Estimativa indisponível.') }}
+      {% else %}
+      Desde {{ c.start.split('-') | reverse | join('/') }} · até a última leitura
+
+      ## R$ {{ '%d,%02d' | format(c.amount_cents // 100, c.amount_cents % 100) }}
+      Estimativa para **{{ ('%d,%06d' | format(c.volume_ml // 1000000, c.volume_ml % 1000000)).rstrip('0').rstrip(',') }} m³**
+
+      {% if state_attr(s,'tier') is not none %}
+      Faixa {{ state_attr(s,'tier') }} · R$ {{ state_attr(s,'rate_brl') | replace('.', ',') }}/m³
+      {% if state_attr(s,'remaining_m3') is not none %}
+
+      Restam **{{ state_attr(s,'remaining_m3') | replace('.', ',') }} m³** nesta faixa.
+      {% endif %}
+      {% endif %}
+      {% endif %}
+  - type: markdown
+    title: Último ciclo encerrado
+    content: |
+      {% macro money(n) -%}
+      {% if n is none %}—{% else %}{{ '−' if n < 0 else '' }}R$ {{ '%d,%02d' | format(n | abs // 100, n | abs % 100) }}{% endif %}
+      {%- endmacro %}
+      {% set rows = state_attr('sensor.wmt_costs','history') %}
+      {% if not has_value('sensor.wmt_costs') %}
+      Serviço financeiro indisponível.
+      {% elif not rows %}
+      Nenhum ciclo encerrado.
+      {% else %}
+      {% set r = rows[0] %}
+      {{ r.start.split('-') | reverse | join('/') }} a {{ r.end.split('-') | reverse | join('/') }}
+
+      | Fonte | Valor |
+      |:--|--:|
+      | Estimativa completa | {{ money(r.estimate_cents) }} |
+      | Hidroluz | {{ money(r.provider_cents) }} |
+      | Fatura individual | {{ money(r.invoice_cents) }} |
+      | Fatura menos Hidroluz | {{ money(r.difference_cents) }} |
+      | **Custo considerado** | **{{ money(r.selected_cents) }}** |
+
+      **{{ {'conflict':'Conflito: confira os documentos', 'discrepancy':'Fatura divergente', 'billed':'Faturado', 'partial':'Estimativa parcial', 'unknown':'Sem valor disponível', 'awaiting_invoice':'Aguardando faturamento'}[r.status] }}**{{ ' · Cobrança por média' if r.average else '' }}
+      {% endif %}
+  - type: markdown
+    title: Histórico de custos
+    content: |
+      {% set rows = state_attr('sensor.wmt_costs','history') %}
+      {% if has_value('sensor.wmt_costs') and rows %}
+      | Fim | m³ | R$ | Origem |
+      |:--|--:|--:|:--|
+      {% for r in rows -%}
+      | {{ r.end.split('-') | reverse | join('/') }} | {{ ('%d,%06d' | format(r.volume_ml // 1000000, r.volume_ml % 1000000)).rstrip('0').rstrip(',') if r.volume_ml is not none else '—' }} | {{ '%d,%02d' | format(r.selected_cents // 100, r.selected_cents % 100) if r.selected_cents is not none else '—' }} | {{ {'estimate':'Estimativa','invoice':'Fatura','provider':'Hidroluz'}.get(r.source,'—') }}{{ ' (parcial)' if r.status == 'partial' else '' }} |
+      {% endfor %}
+      {% else %}
+      Histórico indisponível.
+      {% endif %}

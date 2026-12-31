@@ -161,6 +161,12 @@ def test_financial_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             assert result["discrepancies"] == [1] and not result["awaiting_invoice"]
             assert result["current"]["amount_cents"] == 173
             assert result["tier"] == 1 and Decimal(result["remaining_m3"]) == 1
+            costs = (await http.get(root + "/costs")).json()
+            assert costs["current"]["amount_cents"] == 173
+            last = costs["history"][0]
+            assert last["status"] == "discrepancy" and last["difference_cents"] == -305
+            assert last["selected_cents"] == 0 and last["volume_ml"] == 2000000
+            assert "reference" not in str(costs)
             assert (await http.get(url + "?unit=other")).json() == []
             assert (await http.post(url + "?unit=other", json=invoice)).status_code == 404
             assert (await http.post(url, json={**invoice, "amount_cents": 1.2})).status_code == 422
