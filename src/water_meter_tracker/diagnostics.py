@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from threading import Lock
 from typing import Any
 
@@ -40,7 +41,10 @@ class Diagnostics:
             "hidroluz": settings.hidroluz_enabled,
             "home_assistant": settings.ha_enabled,
             "mqtt": settings.mqtt_enabled,
+            "costs": settings.cost_enabled,
         }
+        self.cost_target = settings.ha_url + "|" + settings.cost_statistic_id
+        self.cost_key = "costs:" + sha256(self.cost_target.encode()).hexdigest()
         self.results = {key: Result() for key in self.enabled}
         self.unsaved: set[str] = set()
         with tracker.engine.connect() as db:
@@ -48,6 +52,8 @@ class Diagnostics:
                 "SELECT integration,result FROM diagnostics WHERE unit=? AND channel=?",
                 (settings.unit, settings.channel),
             ):
+                if key == self.cost_key:
+                    key = "costs"
                 if key in self.results:
                     result = Result.model_validate_json(payload)
                     if key != "hidroluz" and result.status != "ERROR":
@@ -80,6 +86,10 @@ class Diagnostics:
             if error:
                 result.status = "ERROR"
                 result.consecutive_failures += 1
+            elif name == "costs" and verified is None:
+                # An idle pass isn't a new remote verification.
+                result.status = "OK" if result.last_success else "PENDING"
+                result.consecutive_failures = 0
             elif name == "home_assistant" and verified is None:
                 # An empty projection never contacted the external API.
                 result.status = "PENDING"
@@ -101,7 +111,12 @@ class Diagnostics:
                 db.exec_driver_sql(
                     "INSERT INTO diagnostics VALUES (?,?,?,?) "
                     "ON CONFLICT(unit,channel,integration) DO UPDATE SET result=excluded.result",
-                    (self.settings.unit, self.settings.channel, name, payload),
+                    (
+                        self.settings.unit,
+                        self.settings.channel,
+                        self.cost_key if name == "costs" else name,
+                        payload,
+                    ),
                 )
         except SQLAlchemyError:
             logging.getLogger(__name__).warning("Cannot checkpoint %s diagnostics", name)
@@ -130,6 +145,27 @@ class Diagnostics:
                     else {"status": "DISABLED"}
                 )
             saved = not self.unsaved
+        if s.cost_enabled:
+            costs = integrations["costs"]
+            try:
+                with self.tracker.engine.connect() as db:
+                    count, oldest, latest = db.exec_driver_sql(
+                        """
+                        SELECT count(*) FILTER (WHERE verified<revision),
+                            min(start) FILTER (WHERE verified<revision),
+                            max(start) FILTER (WHERE verified=revision)
+                        FROM cost_hours JOIN statistics_targets USING(target)
+                        WHERE target=? AND unit=? AND channel=? AND kind='cost'
+                    """,
+                        (self.cost_target, s.unit, s.channel),
+                    ).one()
+                costs.update(
+                    pending_hours=count, oldest_pending_hour=oldest, last_verified_hour=latest
+                )
+                if count and costs["status"] == "OK":
+                    costs["status"] = "PENDING"
+            except SQLAlchemyError:
+                costs.update(status="ERROR", last_error="checkpoint_unavailable")
         provider = integrations["hidroluz"]
         next_poll, retry_at = self.next_poll, self.retry_at
         provider["next_poll"] = next_poll.isoformat() if next_poll else None

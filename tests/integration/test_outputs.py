@@ -238,6 +238,8 @@ def test_cost_delivery(tmp_path: Path) -> None:
                     for row in req["stats"]:
                         stamp = int(datetime.fromisoformat(row["start"]).timestamp()) * 1000
                         remote[stamp] = {**row, "start": stamp}
+                        if len(writes) == 2:
+                            return
                     if len(writes) == 1:
                         return
                 else:
@@ -278,8 +280,21 @@ def test_cost_delivery(tmp_path: Path) -> None:
             assert meta["unit_of_measurement"] == "BRL"
             assert [str(r["sum"]) for r in remote.values()] == ["0.0", "2.23", "3.46"]
             store.record(Charge(CostSource.INVOICE, "i", 1, 125, key))
+            from water_meter_tracker.diagnostics import Diagnostics
+
+            with pytest.raises(ConnectionClosed):
+                await synchronize_costs(tracker, settings)
+            engine.dispose()
+            engine = open_database(tmp_path / "cost.sqlite3")
+            tracker = Tracker(engine)
+            diag = Diagnostics(tracker, settings)
+            costs = diag.snapshot()["integrations"]["costs"]
+            assert costs["pending_hours"] == 2 and costs["oldest_pending_hour"]
             await synchronize_costs(tracker, settings)
-            assert [str(r["state"]) for r in writes[-1]["stats"]] == ["1.25", "2.48"]
+            assert len(writes) == 3
+            assert [str(r["state"]) for r in writes[-1]["stats"]] == ["2.48"]
+            assert diag.snapshot()["integrations"]["costs"]["pending_hours"] == 0
+            assert [str(r["sum"]) for r in remote.values()] == ["0.0", "1.25", "2.48"]
             engine.dispose()
 
     asyncio.run(exercise())

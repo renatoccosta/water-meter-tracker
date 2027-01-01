@@ -6,7 +6,7 @@ Self-hosted residential water meter tracking for homes with occasional readings.
 
 **New in 0.2.0:** [diagnostics, scheduled and manual provider checks, and HA alerts](docs/diagnostics.md). Use examples matching your installed version.
 
-**Development only:** [Billing storage](docs/data-model.md#billing) is not in 0.2.0. [Financial REST API](docs/billing-api.md) supports estimates and reconciliation. [Hidroluz](docs/hidroluz.md) imports individual charges; [MQTT financial sensors](docs/integrations.md#financial-mqtt-sensors-development-962) are available; optional BRL WebSocket delivery is for isolated testing only.
+**Development only:** [Billing storage](docs/data-model.md#billing) is not in 0.2.0. [Financial REST API](docs/billing-api.md) supports estimates and reconciliation. [Hidroluz](docs/hidroluz.md) imports individual charges; [MQTT financial sensors](docs/integrations.md#financial-mqtt-sensors-development-962) are available; optional BRL WebSocket delivery and [cost diagnostics](docs/diagnostics.md#cost-delivery-development-only) are for isolated testing only.
 
 Development only: [Interval allocation, hourly cost reconstruction, local checkpoints and Energy acceptance criteria](docs/cost-statistics.md).
 

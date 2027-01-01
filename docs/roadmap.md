@@ -36,7 +36,7 @@
      - **9.7.3** Sparse UTC cost hours and local calendar totals complete in development.
      - **9.7.4** Local cost persistence and revision checkpoints complete in development.
      - **9.7.5** Opt-in WebSocket cost delivery implemented in development; simulated Recorder tested.
-     - **9.7.6** Diagnostics and failure recovery.
+     - **9.7.6** Cost diagnostics and partial-write recovery tested in development.
      - **9.7.7** Isolated Energy dashboard validation.
    - **9.8–9.9** Historical reconciliation, controlled Energy cutover and release.
 

@@ -103,3 +103,26 @@ Run `docker build --target checks .`, `sh scripts/statistics/manual.sh` and
 `sh scripts/statistics/outputs.sh`. The labs use synthetic inputs, a disabled
 provider button test and temporary HA/Mosquitto instances. They do not validate
 live provider credentials or render a browser. See [ADR 0013](decisions/0013-diagnostics.md).
+
+## Cost delivery (development only)
+
+With cost delivery enabled, inspect `integrations.costs` on the authenticated
+`GET /api/v1/diagnostics` endpoint or the corresponding `costs_*` MQTT fields.
+Discovery exposes status, last success, error code, consecutive failures,
+pending hour count, oldest pending hour and latest verified hour. No invoice
+amounts or raw exception text are included. Disabled delivery reports DISABLED.
+
+- `pending_hours` counts prepared revisions awaiting verification, not missing
+  documents. A blocked rebuild can report ERROR with zero pending hours.
+- `last_verified_hour` is the latest currently verified UTC sample, **not** a
+  guarantee that earlier revisions are all verified. Check the pending count.
+  An idle pass does not advance the last successful remote verification time.
+- For `cycle_gap`, review the boundaries between registered cycles. For
+  `missing_closure` or `incomplete_estimate`, check the closing reading.
+  Resolve competing documents for `ambiguous_charge`. Do not invent readings
+  or zero amounts to clear an error. Data errors retry at the sync interval.
+- For `authentication_failed`, check credentials and permissions. For
+  `statistics_verification_failed` or `sync_failed`, check HA availability.
+  Transport retries back off from one to sixty seconds. After a partial write,
+  keep the same endpoint, statistic ID and SQLite database: the next attempt
+  reads the remote batch and sends only differences. Water runs independently.

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from .allocation import Allocation, allocate_closed, allocate_open
+from .allocation import Allocation, UnresolvedCost, allocate_closed, allocate_open
 from .billing import Cycle
 from .billing_store import BillingStore
 from .domain import utc
@@ -63,6 +63,8 @@ def rebuild_cost_hours(
         start = None
         for cycle in cycles.values():
             if cycle.start <= through:
+                if start is not None and cycle.start > start:
+                    raise UnresolvedCost("cycle_gap")
                 start = cycle.end if cycle.end <= through else cycle.start
         cycles = {k: c for k, c in cycles.items() if c.end <= through}
         if (

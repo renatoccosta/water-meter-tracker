@@ -96,13 +96,21 @@ therefore triggers readback, not unconditional replay. Already verified rows
 are not audited for independent remote edits. No Energy preferences are changed.
 See [synthetic WebSocket tests](../tests/integration/test_outputs.py).
 
-## 9.7.6–9.7.7 — Recovery and isolated verification
+## 9.7.6 — Diagnostics and recovery
 
-- Fail a batch mid-write, restart, retry and verify by reading back hourly changes
-  and daily sums. Neither replay nor a lost acknowledgement may duplicate costs.
+[Cost diagnostics](diagnostics.md#cost-delivery-development-only) distinguish
+unresolved evidence from unverified writes. Automatic preparation rejects
+uncovered periods between started cycles, not sparse readings within a cycle.
+A failed rebuild leaves the previous checkpoints untouched. The simulated
+Recorder test interrupts a two-hour correction after the first write, reopens
+SQLite and verifies that only the remaining difference is sent. Worker tests
+cover independent water success, sanitized errors and automatic cost recovery.
+
+## 9.7.7 — Isolated verification
+
+- Verify hourly changes and daily sums after interrupted writes and replay.
 - Check moved and deleted hours, unresolved gaps, partial estimates, zero and
-  fixed-only charges. Surface pending/error states without leaking financial
-  details in logs. A failed cost delivery must not block water synchronization.
+  fixed-only charges against the disposable Recorder.
 - In disposable HA, select the BRL series beside the water series with automatic
   pricing off. Inspect actual charts and reconcile daily, monthly and annual
   changes against SQLite, including retroactive corrections. Document limitations

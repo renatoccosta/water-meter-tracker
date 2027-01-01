@@ -75,3 +75,14 @@ def test_exclusive_bindings(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="already_bound"):
         prepare_costs(BillingStore(engine, "B", "main"), TARGET, ZONE)
     engine.dispose()
+
+
+def test_uncovered_period_blocks_delivery(tmp_path: Path) -> None:
+    engine = open_database(tmp_path / "gap.db")
+    store = BillingStore(engine, "A", "main")
+    a, b, c, d = (datetime(2025, 1, i, tzinfo=UTC).date() for i in range(1, 5))
+    store.add_cycle(Cycle(a, b))
+    store.add_cycle(Cycle(c, d))
+    with pytest.raises(UnresolvedCost, match="cycle_gap"):
+        prepare_costs(store, TARGET, ZONE, through=d)
+    engine.dispose()

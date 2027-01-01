@@ -196,6 +196,16 @@ def diagnostic_discovery(settings: Settings) -> dict[str, str]:
         "home_assistant_consecutive_failures": "Statistics consecutive failures",
         "home_assistant_last_error": "Statistics last error",
     }
+    if settings.cost_enabled:
+        fields.update(
+            costs_status="Cost sync status",
+            costs_last_error="Cost sync last error",
+            costs_pending_hours="Pending cost hours",
+            costs_oldest_pending_hour="Oldest pending cost hour",
+            costs_last_verified_hour="Verified cost hour",
+            costs_last_success="Cost sync last success",
+            costs_consecutive_failures="Cost sync consecutive failures",
+        )
     result_messages: dict[str, str] = {}
     for key, label in fields.items():
         binary = key in ("reading_stale", "hidroluz_continuous_flow")

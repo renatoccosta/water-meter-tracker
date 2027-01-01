@@ -185,9 +185,9 @@ async def synchronize(tracker: Tracker, settings: Settings) -> datetime | None:
     return hours[-1].start
 
 
-async def synchronize_costs(tracker: Tracker, settings: Settings) -> None:
+async def synchronize_costs(tracker: Tracker, settings: Settings) -> datetime | None:
     if not settings.cost_enabled:
-        return
+        return None
     zone = ZoneInfo(settings.timezone)
     store = BillingStore(tracker.engine, settings.unit, settings.channel)
     pending = await asyncio.to_thread(
@@ -199,7 +199,7 @@ async def synchronize_costs(tracker: Tracker, settings: Settings) -> None:
         through=datetime.now(zone).date(),
     )
     if not pending:
-        return
+        return None
     async with connection(settings, settings.cost_statistic_id) as recorder:
         for index in range(0, len(pending), 168):
             batch = pending[index : index + 168]
@@ -211,3 +211,4 @@ async def synchronize_costs(tracker: Tracker, settings: Settings) -> None:
             for item in batch:
                 if not await asyncio.to_thread(confirm_cost, tracker.engine, item):
                     raise RuntimeError("superseded_cost_revision")
+    return pending[-1].hour.start

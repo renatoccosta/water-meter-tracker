@@ -208,3 +208,57 @@ def test_upgrade_preserves_existing_readings(tmp_path: Path) -> None:
             assert db.exec_driver_sql("PRAGMA integrity_check").scalar() == "ok"
     finally:
         engine.dispose()
+
+
+def test_cost_failure_isolation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from water_meter_tracker.integrations import home_assistant
+
+    async def exercise() -> None:
+        tracker = Tracker(open_database(tmp_path / "d.db"))
+        settings = Settings(
+            unit="A",
+            ha_enabled=True,
+            cost_enabled=True,
+            ha_url="ws://localhost",
+            ha_token=SecretStr("synthetic"),
+        )
+        hour = datetime(2025, 1, 1, tzinfo=UTC)
+        attempts = 0
+
+        async def cost(tracker: Tracker, settings: Settings) -> datetime:
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise RuntimeError("sensitive invoice details")
+            return hour
+
+        async def water(tracker: Tracker, settings: Settings) -> datetime:
+            return hour
+
+        monkeypatch.setattr(home_assistant, "synchronize_costs", cost)
+        monkeypatch.setattr(home_assistant, "synchronize", water)
+        async with workers(tracker, settings) as diag:
+            async with asyncio.timeout(5):
+                while True:
+                    results = diag.snapshot()["integrations"]
+                    if (
+                        results["costs"]["status"] == "ERROR"
+                        and results["home_assistant"]["status"] == "OK"
+                    ):
+                        break
+                    await asyncio.sleep(0.01)
+                assert results["costs"]["last_error"] == "sync_failed"
+                assert "sensitive invoice" not in caplog.text
+                while diag.snapshot()["integrations"]["costs"]["status"] != "OK":
+                    await asyncio.sleep(0.02)
+            assert attempts == 2
+        saved = Diagnostics(tracker, settings)
+        saved.finish("costs")
+        state = json.loads(diagnostic_state(saved.snapshot()))
+        assert state["costs_last_success"] and state["costs_consecutive_failures"] == 0
+        assert any("costs_pending_hours" in key for key in diagnostic_discovery(settings))
+        tracker.engine.dispose()
+
+    asyncio.run(exercise())
