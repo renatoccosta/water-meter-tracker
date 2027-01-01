@@ -37,7 +37,7 @@
      - **9.7.4** Local cost persistence and revision checkpoints complete in development.
      - **9.7.5** Opt-in WebSocket cost delivery implemented in development; simulated Recorder tested.
      - **9.7.6** Cost diagnostics and partial-write recovery tested in development.
-     - **9.7.7** Isolated Energy dashboard validation.
+     - **9.7.7** [Isolated Energy validation](cost-statistics.md#977--isolated-energy-results) passed on Core 2026.12.3; no production cutover.
    - **9.8–9.9** Historical reconciliation, controlled Energy cutover and release.
 
 Backup scheduling and retention belong to independent infrastructure, not the application.

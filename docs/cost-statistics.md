@@ -1,6 +1,6 @@
 # External cost statistics — acceptance plan
 
-Stage 9.7.1 specifies [ADR 0016](decisions/0016-cost-statistics.md). Interval allocation and hourly reconstruction are implemented in development. WebSocket delivery is opt-in; Energy chart validation remains pending.
+Stage 9.7.1 specifies [ADR 0016](decisions/0016-cost-statistics.md). Interval allocation and hourly reconstruction are implemented in development. WebSocket delivery is opt-in; Energy was verified in isolation, not in production.
 Use synthetic streams, disposable HA and authenticated public APIs only.
 
 ## 9.7.2 — Allocation
@@ -106,12 +106,35 @@ Recorder test interrupts a two-hour correction after the first write, reopens
 SQLite and verifies that only the remaining difference is sent. Worker tests
 cover independent water success, sanitized errors and automatic cost recovery.
 
-## 9.7.7 — Isolated verification
+## 9.7.7 — Isolated Energy results
 
-- Verify hourly changes and daily sums after interrupted writes and replay.
-- Check moved and deleted hours, unresolved gaps, partial estimates, zero and
-  fixed-only charges against the disposable Recorder.
-- In disposable HA, select the BRL series beside the water series with automatic
-  pricing off. Inspect actual charts and reconcile daily, monthly and annual
-  changes against SQLite, including retroactive corrections. Document limitations
-  before any production cutover. Never change production preferences in this lab.
+Passed on ARM64, 2027-01-01. From the repository root run
+`sh scripts/statistics/costs.sh`. The [runner](../scripts/statistics/costs.sh)
+uses the [disposable Core 2026.12.3 lab](statistics-experiment.md), packaged
+WMT client, temporary SQLite, synthetic credentials and Chromium. No host ports,
+production settings or Recorder files are used. Images and build cache remain.
+The fixture requires a local date on or after 2027-01-01 in America/Sao_Paulo.
+
+[Recorder checks](../scripts/statistics/cost_lab.py) compared changes and
+running sums against SQLite at hour, day, month and year granularity after
+each replay. The 3 m³ estimate (BRL 10.50) survived inserting, moving and
+deleting an intermediate reading. A provider amount (9.50), zero invoice and
+corrected invoice (9.75) replaced it in turn. The client deliberately sent
+only the first correction, interrupted delivery and reopened SQLite. Retry
+restored the full series without duplication. A separate stream verified a
+BRL 1.25 fixed fee without volume; incomplete estimates and gaps blocked writes.
+
+| Local consumption day | Volume | Estimated | Final invoice share |
+|---|---:|---:|---:|
+| 2026-12-31 | 1 m³ | BRL 3.50 | BRL 3.25 |
+| 2027-01-01 | 2 m³ | BRL 7.00 | BRL 6.50 |
+
+[Chromium](../scripts/statistics/cost_browser.py) checked both daily totals
+with the external cost series selected and automatic pricing off. The chart
+plots volume; costs appear in the totals table, not as a separate line.
+Monthly and annual figures were checked via the public WebSocket API, not
+by navigating those views. This does not validate production history, other
+HA versions, retention or long-term drift. Keep production export disabled
+until historical reconciliation and an authorized cutover.
+
+![Synthetic January 1 water chart and BRL total](energy-cost-lab.png)
