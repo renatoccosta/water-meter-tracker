@@ -38,10 +38,10 @@
      - **9.7.5** Opt-in WebSocket cost delivery implemented in development; simulated Recorder tested.
      - **9.7.6** Cost diagnostics and partial-write recovery tested in development.
      - **9.7.7** [Isolated Energy validation](cost-statistics.md#977--isolated-energy-results) passed on Core 2026.12.3; no production cutover.
-   - **9.8** Historical reconciliation (in progress).
+   - **9.8** Historical reconciliation (offline rehearsal complete).
      - **9.8.1** [Offline evidence inventory and discrepancy report](billing-history.md) implemented.
-     - **9.8.2** [Explicit offline review](billing-history.md#explicit-offline-decisions-982) implemented; disputed periods pending owner review.
-     - **9.8.3** Rehearse approved history on an isolated copy and reconcile both calendars.
-   - **9.9** Controlled Energy cutover and release.
+     - **9.8.2** [Explicit offline review](billing-history.md#explicit-offline-decisions-982) implemented; exceptions reviewed.
+     - **9.8.3** [Isolated rehearsal](billing-history.md#983--copy-only-rehearsal) passed for both calendars.
+   - **9.9** Validate hourly archive projection and residual handoff before controlled Energy cutover and release.
 
 Backup scheduling and retention belong to independent infrastructure, not the application.

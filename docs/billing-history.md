@@ -72,3 +72,46 @@ without a confirmed link is not proof that a charge is missing. Never
 convert it into a zero invoice. Confirmed here means checked for the offline
 review only: no cycle, physical reading, Energy hour or database row is
 created. Pending exceptions need explicit resolution before rehearsal.
+
+## 9.8.3 — Copy-only rehearsal
+
+Run the [rehearsal](../src/water_meter_tracker/billing_rehearsal.py) offline
+against a private, verified pre-billing SQLite snapshot with an archive handoff.
+Never run workers against the output. The source opens read-only; the destination
+must not exist. Only the copy is migrated. Use a private directory and umask 077.
+
+```sh
+PYTHONPATH=src uv run --locked python -m water_meter_tracker.billing_rehearsal \
+  private/snapshot.sqlite3 private/trial.sqlite3 private/evidence.csv \
+  private/plan.csv --unit example > private/trial.json
+```
+
+This separate plan records the final reviewed choices, not automatic matches
+from the inventory. Use globally unique evidence references and this header:
+
+```csv
+archive_day,end,invoice,support,amount_cents,reason,closing_m3
+2025-01-31,2025-01-31,i1,s1,125,Individual invoice takes priority,
+```
+
+- Supply one ordered row per positive archive delta (one per cycle), with
+  local ISO dates. Accounting boundaries start on the archive baseline day.
+  Retain posted dates even where a calendar month has two closures.
+- List earlier invoices with empty dates and no support. They count only
+  toward invoice competence. A provider-only row requires matching volume
+  and end date. Preserve average billing and keep unused evidence unlinked.
+- For a documented earlier close inside the final archive delta, supply
+  the provider register in m³ and matching period. The difference from the
+  handoff register must balance exactly. Leave that residual unpriced.
+- The report compares invoice competence against selected cycle-end costs,
+  in integer cents. It includes no post-handoff usage. Replay, SQLite
+  integrity and foreign keys must pass. Keep evidence, plan and report
+  together: the billing tables alone do not store archive split decisions.
+
+The isolated rehearsal passed with independent monthly SQL checks and
+unchanged archive, meter, revision and handoff rows. This validates the
+accounting calendars, **not** hourly publication. The current live cost
+projection uses physical readings, not archive deltas. Before cutover,
+implement and validate a rebuildable archive projection, date-only close
+policy and residual handoff without double counting. Do not enable costs
+or deploy this rehearsal database.
