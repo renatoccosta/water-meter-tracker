@@ -183,10 +183,94 @@ def audit(documents: list[Evidence], usage: list[Usage]) -> dict[str, Any]:
             }
         )
     return {
+        "coverage_start": first.date() if daily[first.date()] else first_full,
         "invoice_subtotals_cents": dict(totals),
         "invoices": review,
         "periods": periods,
         "positive_archive_days_ml": {d.isoformat(): v for d, v in daily.items() if v},
+    }
+
+
+def review_links(report: dict[str, Any], path: Path) -> dict[str, Any]:
+    """Validate explicit offline decisions, never infer a cycle from a filename."""
+    invoices = {i["reference"]: i for i in report["invoices"] if i["status"] == "review"}
+    periods = {(p["source"], p["reference"]): p for p in report["periods"]}
+    seen: set[str] = set()
+    occupied: list[tuple[date, date]] = []
+    decisions: list[dict[str, Any]] = []
+    totals: Counter[str] = Counter()
+    for line, row in rows(
+        path, {"invoice", "amount_cents", "decision", "source", "reference", "reason"}, set()
+    ):
+        ref = row["invoice"]
+        invoice = invoices.get(ref)
+        status = row["decision"]
+        if (
+            invoice is None
+            or ref in seen
+            or str(invoice["amount_cents"]) != row["amount_cents"]
+            or status not in {"confirmed", "outside", "pending"}
+            or not row["reason"].strip()
+        ):
+            raise ValueError(f"line {line}: invalid or stale decision")
+        seen.add(ref)
+        start = end = None
+        flags: list[str] = []
+        source = row["source"]
+        if source == "month":
+            month = invoice["usage_month"]
+            if not month or row["reference"] != month:
+                raise ValueError(f"line {line}: missing printed month")
+            first = date.fromisoformat(month + "-01")
+            start = first - timedelta(days=1)
+            end = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+            if invoice["month_volume_matches"] is not True:
+                flags.append("unverified_month_volume")
+        elif source:
+            period = periods.get((source, row["reference"]))
+            if period is None:
+                raise ValueError(f"line {line}: unknown period")
+            start, end = period["start"], period["end"]
+            if period["volume_matches"] is not True:
+                flags.append("archive_volume")
+            if invoice["amount_cents"] != period["amount_cents"]:
+                flags.append("amount")
+            if invoice["volume_ml"] is not None and invoice["volume_ml"] != period["volume_ml"]:
+                flags.append("invoice_volume")
+            if invoice["usage_month"] and invoice["usage_month"] != end.strftime("%Y-%m"):
+                flags.append("printed_month")
+        elif row["reference"] or status != "pending":
+            raise ValueError(f"line {line}: missing basis")
+        if invoice["average"]:
+            flags.append("average")
+        if status == "outside" and (
+            source != "month" or end is None or end >= report["coverage_start"]
+        ):
+            raise ValueError(f"line {line}: not outside archive")
+        if status == "confirmed":
+            if (
+                flags
+                or start is None
+                or end is None
+                or any(start < b and end > a for a, b in occupied)
+            ):
+                raise ValueError(f"line {line}: conflicting or unsupported link")
+            occupied.append((start, end))
+        totals[status] += invoice["amount_cents"]
+        decisions.append(
+            {**row, "competence": invoice["competence"], "start": start, "end": end, "flags": flags}
+        )
+    if seen != set(invoices):
+        raise ValueError("incomplete_decisions")
+    unmatched = [
+        day
+        for day in report["positive_archive_days_ml"]
+        if not any(a < date.fromisoformat(day) <= b for a, b in occupied)
+    ]
+    return {
+        "decisions": decisions,
+        "subtotals_cents": dict(totals),
+        "unconfirmed_archive_days": unmatched,
     }
 
 
@@ -195,8 +279,11 @@ def main() -> None:
     parser.add_argument("evidence", type=Path)
     parser.add_argument("usage", type=Path)
     parser.add_argument("--timezone", default="America/Sao_Paulo")
+    parser.add_argument("--decisions", type=Path)
     args = parser.parse_args()
     report = audit(load_evidence(args.evidence), load_usage(args.usage, ZoneInfo(args.timezone)))
+    if args.decisions:
+        report["review"] = review_links(report, args.decisions)
     print(json.dumps(report, default=str, indent=2))
 
 

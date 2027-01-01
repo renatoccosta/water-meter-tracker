@@ -41,3 +41,34 @@ for equal amounts. Verify original documents, dates, volume, amendments,
 average billing and handoff boundaries before selecting one amount per cycle.
 The archive contains deltas, not register readings. Do not fabricate physical
 baselines or closing timestamps. Rehearse on a copy before any cutover.
+
+## Explicit offline decisions (9.8.2)
+
+Pass `--decisions private/decisions.csv` to the same command to validate a
+review alongside the inventory. Example for the readable invoice above:
+
+```csv
+invoice,amount_cents,decision,source,reference,reason
+i1,125,pending,statement,s1,Invoice differs from statement
+```
+
+Include each unique readable invoice once. Copy its exact reference and
+individual cents. Unreadable and competing documents remain separate in
+the inventory. The reason is mandatory. Use:
+
+- `confirmed`: choose `month` plus the printed YYYY-MM for a complete
+  matching monthly volume, or `statement` / `provider` plus an explicit
+  evidence reference for a matching period. Confirmed periods cannot overlap.
+  A month is an accounting bucket, not a physical measurement date.
+- `outside`: a printed consumption month before archive coverage. A partial
+  first day with only zero deltas is not evidence of prior consumption.
+- `pending`: propose a basis or leave both source and reference empty.
+  Keep average billing, conflicting amounts, dates or volumes here until
+  reviewed. Flags describe discrepancies, not adjustments. A provider
+  amount never replaces or supplements a billed amount in these subtotals.
+
+Inspect decision subtotals and unconfirmed positive archive days. A day
+without a confirmed link is not proof that a charge is missing. Never
+convert it into a zero invoice. Confirmed here means checked for the offline
+review only: no cycle, physical reading, Energy hour or database row is
+created. Pending exceptions need explicit resolution before rehearsal.
