@@ -76,3 +76,43 @@ def test_both_calendars_and_residual(tmp_path: Path) -> None:
     with pytest.raises(FileExistsError):
         run()
     assert source.read_bytes() == original
+    assert report["hours"] == [
+        {
+            "start": "2024-12-31T00:00:00+00:00",
+            "delta_cents": 125,
+            "total_cents": 125,
+            "estimated": False,
+        },
+        {
+            "start": "2025-01-01T12:00:00+00:00",
+            "delta_cents": 250,
+            "total_cents": 375,
+            "estimated": True,
+        },
+    ]
+    from water_meter_tracker.allocation import UnresolvedCost
+    from water_meter_tracker.billing import Charge, CostSource
+    from water_meter_tracker.billing_store import BillingStore
+    from water_meter_tracker.cost_checkpoints import prepare_costs
+    from water_meter_tracker.cost_hours import rebuild_cost_hours
+
+    engine = open_database(dest)
+    store = BillingStore(engine, "A", "main")
+    zone = ZoneInfo("UTC")
+    assert not BillingStore(engine, "B", "main").archive_costs()
+    first, last = store.cycles()
+    with pytest.raises(ValueError, match="invalid_archive_cost"):
+        store.bind_archive_cost(first, "x", start.isoformat(), 1000000, start, None)
+    with pytest.raises(UnresolvedCost, match="handoff_pending"):
+        rebuild_cost_hours(store, zone, through=end.date())
+    with pytest.raises(UnresolvedCost, match="timezone_mismatch"):
+        rebuild_cost_hours(store, ZoneInfo("America/Sao_Paulo"))
+    store.record(Charge(CostSource.INVOICE, "replacement", 1, 0, first))
+    hours = rebuild_cost_hours(store, zone)
+    assert [h.total_cents for h in hours] == [0, 250]
+    batch = prepare_costs(store, "water_meter_tracker:lab", zone, through=store.cycles()[last].end)
+    assert tuple(item.hour for item in batch) == hours
+    store.record(Charge(CostSource.INVOICE, "other", 1, 200, last))
+    with pytest.raises(UnresolvedCost, match="ambiguous_charge"):
+        rebuild_cost_hours(store, zone)
+    engine.dispose()

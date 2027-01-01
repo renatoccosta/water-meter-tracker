@@ -52,3 +52,8 @@ A target can belong to only one kind and unit/channel pair. The new
 `cost_hours` table keys desired integer-cent changes and cumulative totals by
 target and UTC hour. A revision greater than the last verified revision means
 pending work. These derived rows never replace original billing evidence.
+
+Migration `0008_archive_costs` binds one reviewed cycle to one unique archived
+series/hour, with attributed mL, UTC cost hour, estimated flag and optional
+closing register in m³. No charges are copied into the link. Existing databases
+receive an empty table; never infer associations from matching months.

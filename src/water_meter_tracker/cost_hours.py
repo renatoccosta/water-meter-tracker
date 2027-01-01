@@ -1,12 +1,12 @@
 """Rebuild sparse cost hours from current evidence, never from previous sums."""
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from .allocation import Allocation, UnresolvedCost, allocate_closed, allocate_open
-from .billing import Cycle
+from .billing import CostSource, Cycle
 from .billing_store import BillingStore
 from .domain import utc
 from .services import Tracker
@@ -57,6 +57,13 @@ def rebuild_cost_hours(
 ) -> tuple[CostHour, ...]:
     """Rebuild all registered cycles plus an optional provisional period."""
     cycles = store.cycles()
+    archived = store.archive_costs()
+    for key, (hour, _, estimated) in archived.items():
+        end = cycles[key].end
+        if hour.astimezone(zone).date() != end:
+            raise UnresolvedCost("archive_timezone_mismatch")
+        if estimated and (open_cycle or (through and through > end)):
+            raise UnresolvedCost("archive_handoff_pending")
     if through is not None:
         if open_cycle is not None:
             raise ValueError("conflicting_periods")
@@ -79,6 +86,16 @@ def rebuild_cost_hours(
     allocations: list[Allocation] = []
     for key, cycle in cycles.items():
         result = store.reconcile(key, zone)
+        if key in archived:
+            if result.source == CostSource.ESTIMATE:
+                raise UnresolvedCost("missing_amount")
+            hour, ml, _ = archived[key]
+            allocations.append(
+                allocate_closed(
+                    replace(result, estimate=None), closing_at=hour, reliable_volumes=[(hour, ml)]
+                )
+            )
+            continue
         if result.estimate is not None or result.source is None:
             allocations.append(allocate_closed(result))
             continue

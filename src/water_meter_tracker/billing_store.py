@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import Connection, Engine, RowMapping
 
 from .billing import Charge, CostSource, Cycle, Tariff, Tier
+from .domain import utc
 from .pricing import Estimate, estimate_cycle
 from .reconciliation import Reconciliation
 from .services import Tracker
@@ -127,6 +128,80 @@ class BillingStore:
                     (*self.stream, start, end),
                 ).scalar_one()
             )
+
+    def bind_archive_cost(
+        self,
+        cycle_id: int,
+        series: str,
+        start_utc: str,
+        allocated_ml: int,
+        hour: datetime,
+        closing_m3: str | None,
+    ) -> None:
+        """Record a reviewed single-delta attribution; incompatible replay must fail."""
+        hour = utc(hour)
+        if (
+            hour.minute
+            or hour.second
+            or hour.microsecond
+            or type(allocated_ml) is not int
+            or allocated_ml <= 0
+        ):
+            raise ValueError("invalid_archive_cost")
+        split = closing_m3 is not None
+        values = (
+            series,
+            start_utc,
+            allocated_ml,
+            hour.isoformat(),
+            int(split),
+            closing_m3,
+        )
+        with self._write() as db:
+            valid = db.exec_driver_sql(
+                """
+                SELECT 1 FROM billing_cycles c
+                JOIN handoffs h USING(unit,channel)
+                JOIN historical_consumption a USING(series)
+                WHERE c.id=? AND c.unit=? AND c.channel=? AND h.series=? AND a.start_utc=?
+                AND a.delta_ml>=? AND (a.delta_ml>?)=?
+            """,
+                (cycle_id, *self.stream, series, start_utc, allocated_ml, allocated_ml, int(split)),
+            ).first()
+            if not valid:
+                raise ValueError("invalid_archive_cost")
+            db.exec_driver_sql(
+                """
+                INSERT INTO archive_costs
+                (cycle_id,series,start_utc,allocated_ml,cost_hour,estimated,closing_m3)
+                VALUES(?,?,?,?,?,?,?) ON CONFLICT(cycle_id) DO NOTHING
+            """,
+                (cycle_id, *values),
+            )
+            old = db.exec_driver_sql(
+                """
+                SELECT series,start_utc,allocated_ml,cost_hour,estimated,closing_m3
+                FROM archive_costs WHERE cycle_id=?
+            """,
+                (cycle_id,),
+            ).one()
+            if tuple(old) != values:
+                raise ValueError("archive_cost_conflict")
+
+    def archive_costs(self) -> dict[int, tuple[datetime, int, bool]]:
+        with self.engine.connect() as db:
+            rows = db.exec_driver_sql(
+                """
+                SELECT cycle_id,cost_hour,allocated_ml,estimated FROM archive_costs
+                JOIN billing_cycles ON billing_cycles.id=archive_costs.cycle_id
+                WHERE unit=? AND channel=?
+            """,
+                self.stream,
+            )
+            return {
+                key: (datetime.fromisoformat(hour), ml, bool(estimated))
+                for key, hour, ml, estimated in rows
+            }
 
     def history(self, source: CostSource, reference: str) -> list[Charge]:
         with self.engine.connect() as db:

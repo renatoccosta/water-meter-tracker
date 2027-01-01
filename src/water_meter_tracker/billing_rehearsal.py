@@ -4,7 +4,7 @@ import argparse
 import json
 import sqlite3
 from collections import Counter
-from datetime import date, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from .billing import Charge, CostSource, Cycle
 from .billing_history import Evidence, load_evidence
 from .billing_store import BillingStore
+from .cost_hours import calendar_totals, rebuild_cost_hours
 from .history import rows, volume
 from .persistence import open_database
 
@@ -53,7 +54,7 @@ def _apply(
         return datetime.fromisoformat(at).astimezone(zone).date()
 
     start = local(archive[0][0])
-    positive = [(local(at), ml) for at, ml in archive if ml]
+    positive = [(local(at), ml, at) for at, ml in archive if ml]
     if not positive or positive[0][0] <= start:
         raise ValueError("missing_archive_baseline")
     by_ref = {d.reference: d for d in documents}
@@ -118,6 +119,13 @@ def _apply(
         if not invoice and support and (support.end != end or support.volume_ml != ml):
             raise ValueError("unsupported_fallback")
         key = store.add_cycle(Cycle(boundary, end))
+        hour = datetime.fromisoformat(sample[2])
+        if row["closing_m3"]:
+            if not support or support.source != "provider":
+                raise ValueError("missing_provider_close")
+            # Same date-only convention as the provider adapter; not a meter reading.
+            hour = datetime.combine(end, time(12), tzinfo=zone).astimezone(UTC).replace(minute=0)
+        store.bind_archive_cost(key, series, sample[2], ml, hour, row["closing_m3"] or None)
         boundary = end
         for item in (invoice, support):
             if item:
@@ -160,7 +168,23 @@ def _apply(
             fallback += amount
     if invoiced.total() - outside + fallback != consumption.total():
         raise ValueError("unbalanced_calendars")
+    hours = rebuild_cost_hours(store, zone)
+    months, years = calendar_totals(hours, zone)
+    if {d.strftime("%Y-%m"): v for d, v in months.items()} != dict(consumption) or {
+        str(y): v for y, v in years.items()
+    } != _annual(consumption):
+        raise ValueError("archive_calendar_mismatch")
+    estimated = {at for at, _, flag in store.archive_costs().values() if flag}
     return {
+        "hours": [
+            {
+                "start": h.start.isoformat(),
+                "delta_cents": h.delta_cents,
+                "total_cents": h.total_cents,
+                "estimated": h.start in estimated,
+            }
+            for h in hours
+        ],
         "invoice_months": dict(sorted(invoiced.items())),
         "invoice_years": _annual(invoiced),
         "consumption_months": dict(sorted(consumption.items())),
@@ -168,7 +192,7 @@ def _apply(
         "outside_cents": outside,
         "provider_only_cents": fallback,
         "selected_cents": consumption.total(),
-        "archive_ml": sum(ml for _, ml in positive),
+        "archive_ml": sum(ml for _, ml, _ in positive),
         "unbilled_ml": residual,
         "cycles": details,
     }

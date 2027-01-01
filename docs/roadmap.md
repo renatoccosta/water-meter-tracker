@@ -42,6 +42,12 @@
      - **9.8.1** [Offline evidence inventory and discrepancy report](billing-history.md) implemented.
      - **9.8.2** [Explicit offline review](billing-history.md#explicit-offline-decisions-982) implemented; exceptions reviewed.
      - **9.8.3** [Isolated rehearsal](billing-history.md#983--copy-only-rehearsal) passed for both calendars.
-   - **9.9** Validate hourly archive projection and residual handoff before controlled Energy cutover and release.
+   - **9.9** Historical projection, release and controlled Energy cutover.
+     - **9.9.1** [Historical cost hours](billing-history.md#991--historical-hours) rebuilt and verified offline.
+     - **9.9.2** Carry residual usage into physical intervals without double counting.
+     - **9.9.3** Verify the combined series in disposable Home Assistant.
+     - **9.9.4** Prepare and publish the authorized release.
+     - **9.9.5** Migrate production under explicit authorization.
+     - **9.9.6** Enable and verify Energy costs under explicit authorization.
 
 Backup scheduling and retention belong to independent infrastructure, not the application.

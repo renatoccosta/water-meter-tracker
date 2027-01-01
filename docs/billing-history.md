@@ -106,12 +106,16 @@ archive_day,end,invoice,support,amount_cents,reason,closing_m3
 - The report compares invoice competence against selected cycle-end costs,
   in integer cents. It includes no post-handoff usage. Replay, SQLite
   integrity and foreign keys must pass. Keep evidence, plan and report
-  together: the billing tables alone do not store archive split decisions.
+  together for provenance and review.
 
-The isolated rehearsal passed with independent monthly SQL checks and
-unchanged archive, meter, revision and handoff rows. This validates the
-accounting calendars, **not** hourly publication. The current live cost
-projection uses physical readings, not archive deltas. Before cutover,
-implement and validate a rebuildable archive projection, date-only close
-policy and residual handoff without double counting. Do not enable costs
-or deploy this rehearsal database.
+## 9.9.1 — Historical hours
+
+Re-run the rehearsal on a fresh copy. The report now includes sparse UTC
+`hours` with integer-cent changes, cumulative totals and an estimated-time
+marker. Rebuilding uses persisted [archive links](decisions/0017-archive-costs.md),
+not the CSV. Both local monthly and annual sums must equal the cycle-end
+calendar on each pass. Existing rehearsal copies are not linked automatically.
+
+The isolated replay matched both calendars without changing water history.
+The final split leaves its residual unpriced. Live projection past that close
+is blocked until the physical handoff is validated. Do not deploy this copy.
