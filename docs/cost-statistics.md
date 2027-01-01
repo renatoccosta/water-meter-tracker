@@ -1,6 +1,6 @@
 # External cost statistics — acceptance plan
 
-Stage 9.7.1 specifies [ADR 0016](decisions/0016-cost-statistics.md). Interval allocation and hourly reconstruction are implemented in development. WebSocket delivery is opt-in; Energy was verified in isolation, not in production.
+Stage 9.7.1 specifies [ADR 0016](decisions/0016-cost-statistics.md). Interval allocation and hourly reconstruction are implemented in development. WebSocket delivery is opt-in; Energy was verified in isolation and subsequently through the production API (9.9.6).
 Use synthetic streams, disposable HA and authenticated public APIs only.
 
 ## 9.7.2 — Allocation
@@ -180,3 +180,19 @@ and BRL 12.25; January totals 2 m³ and BRL 12.00. The UI checks daily rows
 and chart visibility; monthly and yearly totals are verified via WebSocket.
 This lab does not authorize a production migration or change Energy preferences
 outside the disposable instance.
+
+## 9.9.6 — Production cutover
+
+After authorization, back up Energy preferences and deployment settings privately.
+Confirm the cost ID is unused and the existing water source has no pricing.
+Enable cost sync on the application only. Before linking the series, compare
+verified SQLite deltas and cumulative cents against Recorder changes and sums
+at hour, day, month and year resolution in the installation timezone.
+Recheck preferences for concurrent edits and set only the water source's
+`stat_cost`. Read preferences back and compare all sources.
+
+These checks passed on Core 2026.12.3 with WMT 0.3.0. The owner also verified Water totals
+in the Energy dashboard. Calendar months can contain multiple closures
+or none; the open estimate is provisional. To roll back, restore the prior
+water pricing fields without overwriting unrelated changes, disable cost
+sync and recreate only the application. This does not erase Recorder history.

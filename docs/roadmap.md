@@ -16,7 +16,7 @@
    - **8.4–8.6** MQTT Discovery, 08:00 daily local polling, manual trigger, dashboard and HA alerts.
    - **8.7** Synthetic upgrade, failure, API and isolated HA/MQTT verification.
    - **8.8** [0.2.0 published](release.md) and deployed. Migration and data preservation verified. HA loaded all 21 diagnostic entities and both alert automations. A manual poll through HA completed successfully. The owner visually verified the dashboard. The owner confirmed the first scheduled 08:00 poll succeeded.
-9. **Tariffs and costs** — production migration pending.
+9. **Tariffs and costs** — complete. Production migration and Energy costs approved.
    - **9.1** [Billing evidence and open questions](billing.md). [Source priority accepted](decisions/0014-billing.md); provider fields and legacy HA pricing inspected.
    - **9.2** [Billing persistence](data-model.md#billing) complete in development.
    - **9.3** [Marginal estimates](billing.md) complete in development.
@@ -47,7 +47,7 @@
      - **9.9.2** [Residual handoff](billing-history.md#992--residual-handoff) verified offline; water history unchanged.
      - **9.9.3** [Combined Energy validation](cost-statistics.md#993--combined-energy-validation) passed in disposable Home Assistant.
      - **9.9.4** [0.3.0 release](release.md): upgrade, restore, security checks and multiarch publication.
-     - **9.9.5** Migrate production under explicit authorization.
-     - **9.9.6** Enable and verify Energy costs under explicit authorization.
+     - **9.9.5** Production migrated to 0.3.0 after backup and restore rehearsal. Billing history, tariff estimate and MQTT verified. Home Assistant restarted; five dashboard views, REST sensors and billing automations verified. Owner confirmed the dashboard before cost activation.
+     - **9.9.6** [Production Energy costs](cost-statistics.md#996--production-cutover) enabled and verified via WebSocket; owner confirmed Water totals in the Energy dashboard.
 
 Backup scheduling and retention belong to independent infrastructure, not the application.
