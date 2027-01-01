@@ -138,3 +138,45 @@ HA versions, retention or long-term drift. Keep production export disabled
 until historical reconciliation and an authorized cutover.
 
 ![Synthetic January 1 water chart and BRL total](energy-cost-lab.png)
+
+## 9.9.3 — Combined Energy validation
+
+Run `sh scripts/statistics/costs.sh --handoff` from the repository root.
+The original command without the flag still runs the 9.7.7 scenarios.
+Both use the pinned disposable HA lab, no published ports, ephemeral
+credentials, synthetic inputs and the packaged application. The combined
+scenario calls the [copy-only importer](billing-history.md#983--copy-only-rehearsal)
+before invoking the same WebSocket clients used by the application.
+
+The fixture has 73 archived hours. Its last 3 m³ change covers a 2 m³
+provider close on the previous day and 1 m³ carried into the next cycle.
+The physical anchor is 14 m³; a later manual reading is 16 m³. The synthetic
+tariff charges BRL 3.25 for the first cubic metre and BRL 6.50 thereafter.
+The lab checks changes and cumulative sums for both series at hour, day,
+month and year resolution via Recorder, with a no-op cost replay at each step.
+
+| Step | Cumulative cost (BRL) |
+|---|---:|
+| Historical charges plus provisional residual | 12.25 |
+| Manual reading across the tier boundary | 25.25 |
+| Replace the open estimate with a 15.00 invoice | 24.00 |
+| Correct the oldest invoice by 0.25, reopen SQLite and replay | 24.25 |
+
+Chromium checks the following final daily rows in Energy → Water in the
+São Paulo timezone. These are synthetic values, not a production tariff.
+
+| Day | Water (m³) | Cost (BRL) |
+|---|---:|---:|
+| 2026-12-29 | 1 | 3.25 |
+| 2026-12-30 | 0 | 6.00 |
+| 2026-12-31 | 3 | 3.00 |
+| 2027-01-01 | 2 | 12.00 |
+
+On Core 2026.12.3, the cost-only day shows the amount in Totals without a
+volume chart. This is expected: the provider close has an estimated accounting
+hour, while the original water delta remains on the archive day. Daily cost
+divided by daily volume is therefore not a unit price. December totals 4 m³
+and BRL 12.25; January totals 2 m³ and BRL 12.00. The UI checks daily rows
+and chart visibility; monthly and yearly totals are verified via WebSocket.
+This lab does not authorize a production migration or change Energy preferences
+outside the disposable instance.

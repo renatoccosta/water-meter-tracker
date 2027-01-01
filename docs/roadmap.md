@@ -45,7 +45,7 @@
    - **9.9** Historical projection, release and controlled Energy cutover.
      - **9.9.1** [Historical cost hours](billing-history.md#991--historical-hours) rebuilt and verified offline.
      - **9.9.2** [Residual handoff](billing-history.md#992--residual-handoff) verified offline; water history unchanged.
-     - **9.9.3** Verify the combined series in disposable Home Assistant.
+     - **9.9.3** [Combined Energy validation](cost-statistics.md#993--combined-energy-validation) passed in disposable Home Assistant.
      - **9.9.4** Prepare and publish the authorized release.
      - **9.9.5** Migrate production under explicit authorization.
      - **9.9.6** Enable and verify Energy costs under explicit authorization.
