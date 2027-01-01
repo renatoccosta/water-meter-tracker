@@ -117,5 +117,25 @@ not the CSV. Both local monthly and annual sums must equal the cycle-end
 calendar on each pass. Existing rehearsal copies are not linked automatically.
 
 The isolated replay matched both calendars without changing water history.
-The final split leaves its residual unpriced. Live projection past that close
-is blocked until the physical handoff is validated. Do not deploy this copy.
+The archive-only report stops at the reviewed close. Do not deploy this copy.
+
+## 9.9.2 — Residual handoff
+
+The first cycle following a split starts at the reviewed provider close.
+The protected anchor already belongs to archived water, so its physical
+delta remains zero. For billing only, the anchor contributes the remaining
+archive volume at its measured hour. Later increments continue through the
+same tariff tiers. An open projection requires a valid tariff and excludes
+the fixed fee. When an invoice replaces the estimate, all shares (including
+the residual) are rebuilt, not added to the invoice. Without pricing, a closed
+document can use the same measured volumes for proportional allocation.
+
+A mismatch between the protected baseline, archived split and closing register
+blocks reconstruction with `invalid_archive_handoff`. Check the reviewed
+evidence and restore a consistent copy rather than editing readings. A later
+cycle cannot skip the handoff. No new meter observations are created.
+
+Offline verification used a throwaway copy and synthetic tier rates, not a
+production price schedule. [Regression tests](../tests/integration/test_billing_rehearsal.py)
+cover replay, tier crossing, corrections, replacement, missing tariff fallback,
+the next cycle and unchanged water statistics. Combined HA validation is separate.

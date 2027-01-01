@@ -12,7 +12,7 @@ Development only: [Interval allocation, hourly cost reconstruction, local checkp
 
 ## Operator guides
 
-- [Offline billing review, migration rehearsal and historical cost hours (development)](docs/billing-history.md)
+- [Offline billing review, migration rehearsal and residual cost handoff (development)](docs/billing-history.md)
 
 - [Costs tab (development)](docs/billing-api.md#home-assistant-costs-tab-development)
 - [Invoicing tab (development)](docs/billing-api.md#home-assistant-invoicing-tab-development)

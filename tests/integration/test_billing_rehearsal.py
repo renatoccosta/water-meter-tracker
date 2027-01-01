@@ -12,7 +12,8 @@ from water_meter_tracker.persistence import open_database
 from water_meter_tracker.services import Tracker
 
 
-def test_both_calendars_and_residual(tmp_path: Path) -> None:
+@pytest.fixture
+def split_archive(tmp_path: Path) -> Path:
     source = tmp_path / "source.db"
     engine = open_database(source)
     tracker = Tracker(engine)
@@ -90,6 +91,13 @@ def test_both_calendars_and_residual(tmp_path: Path) -> None:
             "estimated": True,
         },
     ]
+    return dest
+
+
+def test_both_calendars_and_residual(split_archive: Path) -> None:
+    dest = split_archive
+    start = datetime(2024, 12, 30, tzinfo=UTC)
+    end = start + timedelta(days=3)
     from water_meter_tracker.allocation import UnresolvedCost
     from water_meter_tracker.billing import Charge, CostSource
     from water_meter_tracker.billing_store import BillingStore
@@ -103,7 +111,7 @@ def test_both_calendars_and_residual(tmp_path: Path) -> None:
     first, last = store.cycles()
     with pytest.raises(ValueError, match="invalid_archive_cost"):
         store.bind_archive_cost(first, "x", start.isoformat(), 1000000, start, None)
-    with pytest.raises(UnresolvedCost, match="handoff_pending"):
+    with pytest.raises(ValueError, match="missing_tariff"):
         rebuild_cost_hours(store, zone, through=end.date())
     with pytest.raises(UnresolvedCost, match="timezone_mismatch"):
         rebuild_cost_hours(store, ZoneInfo("America/Sao_Paulo"))
@@ -115,4 +123,61 @@ def test_both_calendars_and_residual(tmp_path: Path) -> None:
     store.record(Charge(CostSource.INVOICE, "other", 1, 200, last))
     with pytest.raises(UnresolvedCost, match="ambiguous_charge"):
         rebuild_cost_hours(store, zone)
+    engine.dispose()
+
+
+@pytest.mark.parametrize("priced", [True, False])
+def test_residual_once(split_archive: Path, priced: bool) -> None:
+    from water_meter_tracker.billing import Charge, CostSource, Cycle, Tariff, Tier
+    from water_meter_tracker.billing_store import BillingStore
+    from water_meter_tracker.cost_hours import rebuild_cost_hours
+
+    engine = open_database(split_archive)
+    store = BillingStore(engine, "A", "main")
+    tracker = Tracker(engine)
+    zone = ZoneInfo("UTC")
+    anchor = tracker.points("A")[0].reading
+    day = timedelta(days=1)
+    opening = anchor.measured.date() - day
+    closing = opening + 2 * day
+
+    def projection():
+        return rebuild_cost_hours(store, zone, through=closing)
+
+    if priced:
+        store.add_tariff(
+            Tariff("rate", opening, 50, (Tier(Decimal(1), Decimal(1)), Tier(None, Decimal(2))))
+        )
+        assert [h.delta_cents for h in projection()] == [125, 250, 100]
+
+    def submit(n: int, value: int) -> Reading:
+        return Reading(anchor.meter_id, anchor.measured + n * day, Decimal(value), Source.MANUAL)
+
+    last = tracker.submit(submit(1, 17))
+    if priced:
+        assert [h.delta_cents for h in projection()] == [125, 250, 100, 400]
+        tracker.correct(last.id, submit(1, 18))
+        assert [h.delta_cents for h in projection()] == [125, 250, 100, 600]
+    water = tracker.statistics("A")
+    key = store.add_cycle(Cycle(opening, closing))
+    if priced:
+        estimate = store.estimate(key, zone)
+        assert (estimate.volume_ml, estimate.amount_cents) == (4000000, 750)
+        assert [h.delta_cents for h in projection()] == [125, 250, 100, 650]
+    store.record(Charge(CostSource.INVOICE, "new", 1, 400 if priced else 300, key))
+    hours = projection()
+    assert [h.delta_cents for h in hours] == (
+        [125, 250, 50, 350] if priced else [125, 250, 100, 200]
+    )
+    assert hours[2].start == anchor.measured
+    assert projection() == hours and tracker.statistics("A") == water
+    assert water[-1].total_ml == (7000000 if priced else 6000000)
+    if priced:
+        tracker.submit(submit(2, 19))
+        after = store.estimate_period(Cycle(closing, closing + day), zone)
+        assert after.volume_ml == 1000000 and after.amount_cents == 150
+        with engine.begin() as db:
+            db.exec_driver_sql("UPDATE archive_costs SET closing_m3='11' WHERE estimated=1")
+        with pytest.raises(ValueError, match="invalid_archive_handoff"):
+            projection()
     engine.dispose()

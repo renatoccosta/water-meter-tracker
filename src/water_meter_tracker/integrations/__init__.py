@@ -45,6 +45,7 @@ def _cost_error(error: Exception) -> str:
         "missing_tariff",
         "mid_cycle_tariff_change",
         "missing_cycle_baseline",
+        "invalid_archive_handoff",
         "volume_outside_tariff",
         "statistic_already_bound",
         "statistics_verification_failed",

@@ -129,6 +129,7 @@ class Billing:
                     "mid_cycle_tariff_change",
                     "volume_outside_tariff",
                     "missing_cycle_baseline",
+                    "invalid_archive_handoff",
                 }:
                     raise
                 error = str(exc)

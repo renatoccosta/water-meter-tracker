@@ -4,12 +4,13 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from fractions import Fraction
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import Connection, Engine, RowMapping
 
 from .billing import Charge, CostSource, Cycle, Tariff, Tier
-from .domain import utc
+from .domain import Point, Source, utc
 from .pricing import Estimate, estimate_cycle
 from .reconciliation import Reconciliation
 from .services import Tracker
@@ -289,6 +290,45 @@ class BillingStore:
             raise ValueError("unknown_cycle")
         return self.estimate_period(cycle, zone)
 
+    def pricing_inputs(self, cycle: Cycle, zone: ZoneInfo) -> tuple[list[Point], int]:
+        """Validate the split against both the original archive and the physical register."""
+        points = Tracker(self.engine).points(*self.stream)
+        with self.engine.connect() as db:
+            split = db.exec_driver_sql(
+                """
+                SELECT a.start_utc,a.cost_hour,a.closing_m3,d.delta_ml-a.allocated_ml,
+                       r.measured,r.meter_id,r.volume
+                FROM archive_costs a
+                JOIN billing_cycles c ON c.id=a.cycle_id
+                JOIN historical_consumption d USING(series,start_utc)
+                JOIN handoffs h ON h.series=a.series AND h.unit=c.unit AND h.channel=c.channel
+                JOIN revisions r ON r.id=h.anchor
+                WHERE c.unit=? AND c.channel=? AND c.end=? AND a.estimated=1
+            """,
+                (*self.stream, cycle.start.isoformat()),
+            ).one_or_none()
+        if split is None:
+            return points, 0
+        hour, close, register, residual, measured, meter_id, volume = split
+        if not points:
+            raise ValueError("invalid_archive_handoff")
+        anchor = points[0].reading
+        if (
+            anchor.source != Source.HISTORICAL
+            or anchor.meter_id != meter_id
+            or anchor.measured != datetime.fromisoformat(measured)
+            or anchor.volume != Decimal(volume)
+            or points[0].delta_ml != 0
+            or anchor.measured.replace(minute=0, second=0, microsecond=0)
+            != datetime.fromisoformat(hour)
+            or datetime.fromisoformat(close).astimezone(zone).date() != cycle.start
+            or anchor.measured.astimezone(zone).date() <= cycle.start
+            or residual <= 0
+            or anchor.ml - Fraction(Decimal(register)) * 1_000_000 != residual
+        ):
+            raise ValueError("invalid_archive_handoff")
+        return points, residual
+
     def estimate_period(self, cycle: Cycle, zone: ZoneInfo) -> Estimate:
         tariff = self.tariff_at(cycle.start)
         if tariff is None:
@@ -296,7 +336,8 @@ class BillingStore:
         latest = self.tariff_at(cycle.end - timedelta(days=1))
         if latest and cycle.start < latest.effective < cycle.end:
             raise ValueError("mid_cycle_tariff_change")
-        return estimate_cycle(cycle, tariff, Tracker(self.engine).points(*self.stream), zone)
+        points, residual = self.pricing_inputs(cycle, zone)
+        return estimate_cycle(cycle, tariff, points, zone, residual_ml=residual)
 
 
 def _charge(row: RowMapping) -> Charge:

@@ -9,6 +9,7 @@ from .allocation import Allocation, UnresolvedCost, allocate_closed, allocate_op
 from .billing import CostSource, Cycle
 from .billing_store import BillingStore
 from .domain import utc
+from .pricing import billing_deltas
 from .services import Tracker
 
 
@@ -62,8 +63,12 @@ def rebuild_cost_hours(
         end = cycles[key].end
         if hour.astimezone(zone).date() != end:
             raise UnresolvedCost("archive_timezone_mismatch")
-        if estimated and (open_cycle or (through and through > end)):
-            raise UnresolvedCost("archive_handoff_pending")
+        if estimated:
+            following = [c for c in cycles.values() if c.start >= end]
+            if open_cycle:
+                following.append(open_cycle)
+            if following and min(c.start for c in following) != end:
+                raise UnresolvedCost("cycle_gap")
     if through is not None:
         if open_cycle is not None:
             raise ValueError("conflicting_periods")
@@ -102,15 +107,15 @@ def rebuild_cost_hours(
 
         # A document can be usable even when tariff pricing failed.
         volumes: list[tuple[datetime, int]] = []
-        anchored = False
+        points, residual = store.pricing_inputs(cycle, zone)
+        anchored = residual > 0
         closure = None
-        for point in Tracker(store.engine).points(*store.stream):
-            at = point.reading.measured
+        for at, delta in billing_deltas(points, residual):
             day = at.astimezone(zone).date()
             if day == cycle.start:
                 anchored = True
             if cycle.start < day <= cycle.end and anchored:
-                volumes.append((at, point.delta_ml))
+                volumes.append((at, delta))
             if day == cycle.end:
                 closure = at
         tariff = store.tariff_at(cycle.start)

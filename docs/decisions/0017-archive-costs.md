@@ -26,5 +26,9 @@ on another date. A residual is not a second billed event.
 
 The historical projection can be replayed from SQLite after invoice corrections.
 It does not interpolate consumption or modify the water series. Multi-delta
-historical cycles are not supported by this import path. Until residual
-handoff is implemented, do not extend a split archive into a live projection.
+historical cycles are not supported by this import path. The residual belongs only to the cycle starting on the reviewed close date.
+It replaces the physical baseline's zero delta for pricing, not water accounting.
+Validate it independently as both archived minus allocated mL and anchor
+register minus closing register. Reject inconsistent anchors or a cycle gap.
+Use the same interval for progressive estimates and volume-based fallback.
+Later cycles use ordinary physical deltas. Production remains disabled.

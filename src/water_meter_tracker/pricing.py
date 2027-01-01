@@ -1,6 +1,6 @@
 """Rebuildable individual estimates. No invoices, provider amounts or I/O."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction
@@ -45,8 +45,14 @@ class Estimate:
     has_closing_reading: bool
 
 
+def billing_deltas(points: Iterable[Point], residual_ml: int = 0) -> Iterator[tuple[datetime, int]]:
+    """The protected physical baseline may close an unpriced archive remainder."""
+    for index, point in enumerate(points):
+        yield point.reading.measured, residual_ml if not index and residual_ml else point.delta_ml
+
+
 def estimate_cycle(
-    cycle: Cycle, tariff: Tariff, points: Iterable[Point], zone: ZoneInfo
+    cycle: Cycle, tariff: Tariff, points: Iterable[Point], zone: ZoneInfo, *, residual_ml: int = 0
 ) -> Estimate:
     """Use reconciled points in time order. Boundary readings close the earlier cycle."""
     if tariff.effective > cycle.start:
@@ -54,9 +60,9 @@ def estimate_cycle(
     volume = 0
     amount = tariff.fixed_cents
     increments: list[Increment] = []
-    anchored = closed = False
-    for point in points:
-        measured = point.reading.measured
+    anchored = residual_ml > 0
+    closed = False
+    for measured, delta_ml in billing_deltas(points, residual_ml):
         day = measured.astimezone(zone).date()
         if day > cycle.end:
             break
@@ -65,9 +71,9 @@ def estimate_cycle(
             continue
         if not anchored:
             raise ValueError("missing_cycle_baseline")
-        volume += point.delta_ml
+        volume += delta_ml
         current = cost_cents(tariff, volume)
-        increments.append(Increment(measured, point.delta_ml, current - amount))
+        increments.append(Increment(measured, delta_ml, current - amount))
         amount = current
         closed = day == cycle.end
     if not anchored:

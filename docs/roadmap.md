@@ -44,7 +44,7 @@
      - **9.8.3** [Isolated rehearsal](billing-history.md#983--copy-only-rehearsal) passed for both calendars.
    - **9.9** Historical projection, release and controlled Energy cutover.
      - **9.9.1** [Historical cost hours](billing-history.md#991--historical-hours) rebuilt and verified offline.
-     - **9.9.2** Carry residual usage into physical intervals without double counting.
+     - **9.9.2** [Residual handoff](billing-history.md#992--residual-handoff) verified offline; water history unchanged.
      - **9.9.3** Verify the combined series in disposable Home Assistant.
      - **9.9.4** Prepare and publish the authorized release.
      - **9.9.5** Migrate production under explicit authorization.
