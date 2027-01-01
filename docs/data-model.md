@@ -44,3 +44,11 @@ compatible snapshot to roll back. See [billing decisions](billing.md).
   average-billing flag. Corrections and later links append revisions. Replaying
   identical records is safe; conflicting revisions fail. Allocation and portal
   totals are not stored. See [source selection](billing.md#cycle-reconciliation-94).
+
+## Cost checkpoints
+
+Migration `0007_cost_hours` assigns existing statistics targets the water kind.
+A target can belong to only one kind and unit/channel pair. The new
+`cost_hours` table keys desired integer-cent changes and cumulative totals by
+target and UTC hour. A revision greater than the last verified revision means
+pending work. These derived rows never replace original billing evidence.

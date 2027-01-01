@@ -34,7 +34,7 @@
      - **9.7.1** [Attribution policy](decisions/0016-cost-statistics.md) accepted; [acceptance plan](cost-statistics.md) documented.
      - **9.7.2** Exact interval allocation and largest-remainder rounding complete in development.
      - **9.7.3** Sparse UTC cost hours and local calendar totals complete in development.
-     - **9.7.4** Persistence and synchronization checkpoints.
+     - **9.7.4** Local cost persistence and revision checkpoints complete in development.
      - **9.7.5** WebSocket cost delivery.
      - **9.7.6** Diagnostics and failure recovery.
      - **9.7.7** Isolated Energy dashboard validation.

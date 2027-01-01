@@ -6,7 +6,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import URL, Engine, ForeignKey, create_engine
+from sqlalchemy import URL, Connection, Engine, ForeignKey, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .domain import Meter, Reading, Source
@@ -91,14 +91,7 @@ def remember_hours(
     """Reserve a destination for one chain before attempting any remote write."""
     with engine.begin() as db:
         db.exec_driver_sql("BEGIN IMMEDIATE")
-        db.exec_driver_sql(
-            "INSERT OR IGNORE INTO statistics_targets VALUES (?, ?, ?)", (target, unit, channel)
-        )
-        owner = db.exec_driver_sql(
-            "SELECT unit, channel FROM statistics_targets WHERE target = ?", (target,)
-        ).one()
-        if tuple(owner) != (unit, channel):
-            raise ValueError("statistic_already_bound")
+        reserve_target(db, target, unit, channel, "water")
         known = {
             datetime.fromisoformat(row[0])
             for row in db.exec_driver_sql(
@@ -112,3 +105,15 @@ def remember_hours(
                 [(target, start.isoformat()) for start in new],
             )
         return known
+
+
+def reserve_target(db: Connection, target: str, unit: str, channel: str, kind: str) -> None:
+    db.exec_driver_sql(
+        "INSERT OR IGNORE INTO statistics_targets(target,unit,channel,kind) VALUES (?,?,?,?)",
+        (target, unit, channel, kind),
+    )
+    owner = db.exec_driver_sql(
+        "SELECT unit,channel,kind FROM statistics_targets WHERE target=?", (target,)
+    ).one()
+    if tuple(owner) != (unit, channel, kind):
+        raise ValueError("statistic_already_bound")

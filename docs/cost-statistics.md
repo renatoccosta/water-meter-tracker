@@ -49,7 +49,7 @@ include variable estimates through its inclusive end date. Each run replaces
 the entire in-memory series; never append it to an earlier result. An unresolved
 cycle aborts the rebuild rather than understating subsequent sums. Only observed
 hours are returned, including explicit zero shares. `calendar_totals` sums
-deltas, not cumulative values. No checkpoints, remote writes or scheduled jobs.
+deltas, not cumulative values. The pure rebuild does not update checkpoints.
 See [SQLite scenarios](../tests/integration/test_cost_rebuild.py) and
 [hour boundaries](../tests/unit/test_cost_hours.py).
 
@@ -62,9 +62,25 @@ See [SQLite scenarios](../tests/integration/test_cost_rebuild.py) and
   invoice. With a later unchanged 200-cent cycle, cumulative totals from zero
   must be 1200, 1150 and 1175. Replay and full rebuild must agree exactly.
 
-## 9.7.4–9.7.7 — Delivery and isolated verification
+## 9.7.4 — Local checkpoints
 
-- Persist stream ownership and recovery state separately from water. Fail a
+Call [prepare_costs](../src/water_meter_tracker/cost_checkpoints.py) before
+each delivery attempt, including retries. Pass the full desired scope: omitting
+the open period withdraws previous provisional hours. A SQLite write reservation
+keeps evidence stable during reconstruction; no network operations occur under
+this lock. Unresolved evidence rolls back preparation: stop and never send a
+cached batch. Previously attempted hours that disappear retain a zero delta and
+the corrected running total, even if their first acknowledgement was lost.
+
+Only call `confirm_cost` after verifying the remote hour. It accepts repeated
+confirmations but rejects superseded revisions. Serialize delivery per target;
+local revision checks cannot prevent out-of-order remote writes. [Tests](../tests/integration/test_cost_checkpoints.py)
+simulate confirmations, partial progress, restart and corrections. No transport
+or scheduler is enabled for costs.
+
+## 9.7.5–9.7.7 — Delivery and isolated verification
+
+- Fail a
   batch mid-write, restart, retry and verify by reading back hourly changes
   and daily sums. Neither replay nor a lost acknowledgement may duplicate costs.
 - Check moved and deleted hours, unresolved gaps, partial estimates, zero and
