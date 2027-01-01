@@ -1,7 +1,7 @@
 # External cost statistics — acceptance plan
 
-Stage 9.7.1 specifies [ADR 0016](decisions/0016-cost-statistics.md). Interval allocation is implemented in development. Hourly reconstruction,
-delivery and Energy validation remain pending.
+Stage 9.7.1 specifies [ADR 0016](decisions/0016-cost-statistics.md). Interval allocation and hourly reconstruction are implemented in development. Energy
+delivery and validation remain pending.
 Use synthetic streams, disposable HA and authenticated public APIs only.
 
 ## 9.7.2 — Allocation
@@ -42,6 +42,16 @@ and does not reset tiers. A retroactive intermediate reading may redistribute
 costs but must not change a constant selected cycle total.
 
 ## 9.7.3 — Hourly reconstruction
+
+[Rebuild](../src/water_meter_tracker/cost_hours.py) all registered cycles from SQLite with
+`rebuild_cost_hours(store, zone)`. Optionally pass a trailing `open_cycle` to
+include variable estimates through its inclusive end date. Each run replaces
+the entire in-memory series; never append it to an earlier result. An unresolved
+cycle aborts the rebuild rather than understating subsequent sums. Only observed
+hours are returned, including explicit zero shares. `calendar_totals` sums
+deltas, not cumulative values. No checkpoints, remote writes or scheduled jobs.
+See [SQLite scenarios](../tests/integration/test_cost_rebuild.py) and
+[hour boundaries](../tests/unit/test_cost_hours.py).
 
 - A cycle with weights 1:2 in December and January and 900 cents billed in
   February contributes 300 and 600 cents to the respective consumption years.
