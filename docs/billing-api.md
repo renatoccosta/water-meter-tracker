@@ -1,4 +1,4 @@
-# Financial REST API (development)
+# Financial REST API
 
 Base: `/api/v1/billing`. Use the [manual API bearer token](manual-entry.md)
 over a trusted transport. All routes use the same token, with access to all
@@ -60,7 +60,7 @@ preview, 409 conflicting revision, overlapping cycle, tariff conflict or
 ambiguous preview, 422 invalid input. An unavailable estimate is reported in
 current_error or evidence.estimate_error and does not suppress actual charges.
 
-## Home Assistant Costs tab (development)
+## Home Assistant Costs tab
 
 Copy [costs-package.yaml](../examples/home-assistant/costs-package.yaml) and
 [costs.yaml](../examples/home-assistant/costs.yaml) alongside the manual entry
@@ -87,7 +87,7 @@ columns. A partial selected estimate is labeled; missing data is not zero.
 The difference is invoice minus provider for the same cycle, not a difference
 between independent latest MQTT sensors.
 
-## Home Assistant Invoicing tab (development)
+## Home Assistant Invoicing tab
 
 Install [invoices-package.yaml](../examples/home-assistant/invoices-package.yaml)
 as a separate package alongside Costs. Replace all lab URLs with the same
@@ -119,7 +119,7 @@ Resolve competing documents or unmatched invoices via REST, not by creating
 another invoice. The helpers and notifications are shared across HA sessions:
 restrict access to trusted operators and edit from one session at a time.
 
-## Home Assistant Tariffs tab (development)
+## Home Assistant Tariffs tab
 
 Install [tariffs-package.yaml](../examples/home-assistant/tariffs-package.yaml)
 as a separate package alongside Costs. Replace both lab URLs, use the same
@@ -151,7 +151,7 @@ Replaying an identical plan is safe. Different values at an existing effective
 date are rejected. Retroactive versions affect estimates; changes inside a
 cycle require review. No invoice or provider amount is rewritten.
 
-## Financial alerts (development)
+## Financial alerts
 
 Include [billing-alerts.yaml](../examples/home-assistant/billing-alerts.yaml)
 as a separate HA package alongside the updated Costs package. It uses the

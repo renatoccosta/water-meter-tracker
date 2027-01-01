@@ -175,7 +175,7 @@ class Diagnostics:
         if s.unit and (stale is not False or provider.get("continuous_flow")) or not saved:
             statuses.add("WARNING")
         return {
-            "version": "0.2.0",
+            "version": "0.3.0",
             "started_at": self.started.isoformat(),
             "status": next(
                 (x for x in ("ERROR", "WARNING", "PENDING", "RUNNING") if x in statuses), "OK"

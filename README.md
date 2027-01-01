@@ -2,22 +2,20 @@
 
 Self-hosted residential water meter tracking for homes with occasional readings. Combine manual readings, historical imports and optional Hidroluz polling in SQLite. Publish the latest register over MQTT and synchronize consumption history separately with Home Assistant. Physical device adapters are future work.
 
-**[Release 0.2.0](https://github.com/renatoccosta/water-meter-tracker/releases/tag/v0.2.0)** — Linux ARM64 and AMD64. Set `WMT_IMAGE=ghcr.io/renatoccosta/water-meter-tracker:0.2.0` for production Compose. See the [release checklist](docs/release.md) before deployment.
+**[Release 0.3.0](https://github.com/renatoccosta/water-meter-tracker/releases/tag/v0.3.0)** — Linux ARM64 and AMD64. Set `WMT_IMAGE=ghcr.io/renatoccosta/water-meter-tracker:0.3.0`. Read the [upgrade and rollback guide](docs/release.md) before starting the new image.
 
-**New in 0.2.0:** [diagnostics, scheduled and manual provider checks, and HA alerts](docs/diagnostics.md). Use examples matching your installed version.
+**New in 0.3.0:** [Billing storage](docs/data-model.md#billing), [financial REST API](docs/billing-api.md), progressive estimates, invoice reconciliation and individual [Hidroluz charges](docs/hidroluz.md). Review broker access: [financial MQTT sensors](docs/integrations.md#financial-mqtt-sensors) are included when MQTT is enabled.
 
-**Development only:** [Billing storage](docs/data-model.md#billing) is not in 0.2.0. [Financial REST API](docs/billing-api.md) supports estimates and reconciliation. [Hidroluz](docs/hidroluz.md) imports individual charges; [MQTT financial sensors](docs/integrations.md#financial-mqtt-sensors-development-962) are available; optional BRL WebSocket delivery and [cost diagnostics](docs/diagnostics.md#cost-delivery-development-only) are for isolated testing only.
-
-Development only: [Interval allocation, hourly cost reconstruction and local checkpoints](docs/cost-statistics.md) · [Combined Energy validation](docs/cost-statistics.md#993--combined-energy-validation).
+External BRL statistics are **off by default**. Review [cost allocation and checkpoints](docs/cost-statistics.md) and [isolated Energy results](docs/cost-statistics.md#993--combined-energy-validation) before considering a cutover. Upgrading alone does not import legacy invoices or change Energy preferences.
 
 ## Operator guides
 
-- [Offline billing review, migration rehearsal and residual cost handoff (development)](docs/billing-history.md)
+- [Offline billing review, migration rehearsal and residual cost handoff](docs/billing-history.md)
 
-- [Costs tab (development)](docs/billing-api.md#home-assistant-costs-tab-development)
-- [Invoicing tab (development)](docs/billing-api.md#home-assistant-invoicing-tab-development)
-- [Tariffs tab (development)](docs/billing-api.md#home-assistant-tariffs-tab-development)
-- [Financial alerts (development)](docs/billing-api.md#financial-alerts-development)
+- [Costs tab](docs/billing-api.md#home-assistant-costs-tab)
+- [Invoicing tab](docs/billing-api.md#home-assistant-invoicing-tab)
+- [Tariffs tab](docs/billing-api.md#home-assistant-tariffs-tab)
+- [Financial alerts](docs/billing-api.md#financial-alerts)
 
 - [Install, monitor, upgrade and recover](docs/operations.md)
 - [Register a meter and set up the Home Assistant dashboard](docs/manual-entry.md)

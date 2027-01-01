@@ -16,7 +16,7 @@
    - **8.4–8.6** MQTT Discovery, 08:00 daily local polling, manual trigger, dashboard and HA alerts.
    - **8.7** Synthetic upgrade, failure, API and isolated HA/MQTT verification.
    - **8.8** [0.2.0 published](release.md) and deployed. Migration and data preservation verified. HA loaded all 21 diagnostic entities and both alert automations. A manual poll through HA completed successfully. The owner visually verified the dashboard. The owner confirmed the first scheduled 08:00 poll succeeded.
-9. **Tariffs and costs** — in development.
+9. **Tariffs and costs** — production migration pending.
    - **9.1** [Billing evidence and open questions](billing.md). [Source priority accepted](decisions/0014-billing.md); provider fields and legacy HA pricing inspected.
    - **9.2** [Billing persistence](data-model.md#billing) complete in development.
    - **9.3** [Marginal estimates](billing.md) complete in development.
@@ -24,11 +24,11 @@
    - **9.5** [Hidroluz individual charges](hidroluz.md) complete in development.
    - **9.6** [REST-first financial management](decisions/0015-interface-api.md) complete in development:
      - **9.6.1** [Financial REST API](billing-api.md) complete in development; tested independently of HA.
-     - **9.6.2** [Financial MQTT Discovery](integrations.md#financial-mqtt-sensors-development-962) complete in development; no automatic cost statistics.
-     - **9.6.3** [Costs tab](billing-api.md#home-assistant-costs-tab-development) complete in development.
-     - **9.6.4** [Invoicing tab](billing-api.md#home-assistant-invoicing-tab-development) complete in development. Provider autofill requires explicit confirmation.
-     - **9.6.5** [Tariffs tab](billing-api.md#home-assistant-tariffs-tab-development) complete in development. Two-tier HA editor, variable tiers in REST.
-     - **9.6.6** [Financial alerts](billing-api.md#financial-alerts-development) complete in development. Pending invoice reminders off by default.
+     - **9.6.2** [Financial MQTT Discovery](integrations.md#financial-mqtt-sensors) complete in development; no automatic cost statistics.
+     - **9.6.3** [Costs tab](billing-api.md#home-assistant-costs-tab) complete in development.
+     - **9.6.4** [Invoicing tab](billing-api.md#home-assistant-invoicing-tab) complete in development. Provider autofill requires explicit confirmation.
+     - **9.6.5** [Tariffs tab](billing-api.md#home-assistant-tariffs-tab) complete in development. Two-tier HA editor, variable tiers in REST.
+     - **9.6.6** [Financial alerts](billing-api.md#financial-alerts) complete in development. Pending invoice reminders off by default.
      - **9.6.7** [Integrated verification](development.md#stage-96-financial-integration-lab) passed with disposable HA, MQTT and Chromium at 390 and 1280 px.
    - **9.7** External cost statistics.
      - **9.7.1** [Attribution policy](decisions/0016-cost-statistics.md) accepted; [acceptance plan](cost-statistics.md) documented.
@@ -46,7 +46,7 @@
      - **9.9.1** [Historical cost hours](billing-history.md#991--historical-hours) rebuilt and verified offline.
      - **9.9.2** [Residual handoff](billing-history.md#992--residual-handoff) verified offline; water history unchanged.
      - **9.9.3** [Combined Energy validation](cost-statistics.md#993--combined-energy-validation) passed in disposable Home Assistant.
-     - **9.9.4** Prepare and publish the authorized release.
+     - **9.9.4** [0.3.0 release](release.md): upgrade, restore, security checks and multiarch publication.
      - **9.9.5** Migrate production under explicit authorization.
      - **9.9.6** Enable and verify Energy costs under explicit authorization.
 

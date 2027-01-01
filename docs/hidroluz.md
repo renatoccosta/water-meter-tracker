@@ -1,6 +1,6 @@
 # Hidroluz adapter
 
-The optional worker polls the [customer portal](https://www.hidroluzportal.com.br/) at 08:00 local time by default in 0.2.0 (in development). It is disabled in both Compose configurations. An enabled worker sends credentials to the provider. Only enable it with an authorized account and after reviewing the provider's terms.
+The optional worker polls the [customer portal](https://www.hidroluzportal.com.br/) at 08:00 local time by default since 0.2.0. It is disabled in both Compose configurations. An enabled worker sends credentials to the provider. Only enable it with an authorized account and after reviewing the provider's terms.
 
 ## Configuration
 
@@ -30,7 +30,7 @@ Use the [synthetic template](../examples/hidroluz/credentials.example.json) as a
 
 The portal login selects the account. The serial selects the meter inside that account. Even a single-meter account can include a previous installation after a replacement. Serial matching keeps readings from different registers out of the same installation.
 
-## Individual costs (development, stage 9.5)
+## Individual costs
 
 The same login response contains summary and detail tables. Match one distinct
 detail per closing date and verify its volume against the summary. Only Valor
@@ -44,4 +44,4 @@ charge creates or reuses the exact measurement cycle. A changed amount appends
 a revision under the serial and closing date, preserving any subsequent manual
 cycle assignment. Missing rows never delete evidence. Reading and financial
 writes are separate: the next replay can finish a partial import. Reading
-counters do not count financial revisions. No Energy costs are published yet.
+counters do not count financial revisions. Energy cost delivery is a separate opt-in setting.

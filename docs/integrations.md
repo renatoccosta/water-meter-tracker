@@ -51,7 +51,7 @@ Copy the [empty template](../examples/home-assistant/credentials.example.json) t
 
 For a host-networked HA, the overlay adds host.docker.internal as a host gateway alias. Use the full WebSocket URL. Mounting the file alone does not enable publication. Keep WMT_HA_ENABLED (development WMT_DEV_HA_ENABLED) false during read-only checks. Enabling the worker authorizes writes to the configured statistic. Use separate tokens per environment.
 
-## Financial MQTT sensors (development, 9.6.2)
+## Financial MQTT sensors
 
 When MQTT is enabled the same worker publishes a retained QoS 1 JSON snapshot
 to `<WMT_MQTT_PREFIX>billing` on each sync. Discovery uses the existing device,

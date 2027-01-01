@@ -1,5 +1,41 @@
 # Releases
 
+## 0.3.0 — Billing and historical cost reconstruction
+
+Includes the [billing API](billing-api.md), optional HA dashboard examples,
+progressive estimates, individual provider charges, invoice reconciliation,
+[offline history rehearsal](billing-history.md) and [cost delivery](cost-statistics.md).
+The project dependencies and base image are unchanged from 0.2.0.
+
+### Upgrade and rollback from 0.2.0
+
+1. Record the current image digest, configuration, credentials locations and HA
+   selections privately. Schedule a maintenance window. Pause writers before
+   taking an SQLite online backup or a complete stopped-volume snapshot.
+   Keep it outside the application volume, access-restricted. Check
+   `PRAGMA integrity_check` and `PRAGMA foreign_key_check` on a restored copy.
+2. Test the new image on an isolated copy with integrations disabled. Startup
+   applies migrations 0006–0008 (billing, cost checkpoints, archive links).
+   Existing statistics reservations remain water. No tariff, invoice or archive
+   links are guessed. Compare meter IDs, readings, archive totals and bindings.
+   The synthetic [upgrade test](../scripts/check-upgrade.sh) runs via
+   `sh scripts/check-upgrade.sh` on a non-root Docker host.
+3. Review permissions before restoring integrations. The API token also grants
+   financial access, MQTT includes retained financial summaries and Hidroluz
+   can record eligible charges on replay. Protect broker topics and backups.
+   Keep `WMT_COST_ENABLED=false` until separate reconciliation and approval.
+   The rehearsal output is not a production replacement.
+4. If validation fails, pause writers, preserve the upgraded database separately
+   and restore the pre-upgrade snapshot to a fresh volume with the pinned 0.2.0
+   image below. Never start 0.2.0 against schema 0008. Verify health, readings
+   and water totals before resuming. Reconcile writes since backup separately;
+   restoring SQLite does not revert HA or retained MQTT state.
+
+Local ARM64 checks on 2027-01-01 passed upgrade, replay and restore. Trivy
+reported no Python or critical findings; 54 Debian HIGH package findings
+matched the existing [review](security.md), with no listed fixes. No scan
+exceptions were added.
+
 ## 0.2.0 — Diagnostics
 
 [Release run](https://github.com/renatoccosta/water-meter-tracker/actions/runs/52859446071). Both published architectures passed the scan policy. ARM64 startup and the production upgrade were verified.
@@ -41,7 +77,7 @@ Statistics are derived from SQLite. No Energy preferences are changed by the app
 Pushing the matching stable tag (initially `v0.1.0`) triggers publication, not a dry run.
 Manual publication also requires selecting a matching tag. Both paths require CI.
 Verify the GHCR package visibility, pull access and both architectures with
-`docker buildx imagetools inspect ghcr.io/renatoccosta/water-meter-tracker:0.2.0`.
+`docker buildx imagetools inspect ghcr.io/renatoccosta/water-meter-tracker:0.3.0`.
 Record the manifest digest. Do not move released tags. Nothing deploys automatically.
 
 ## Production (separate approval)
