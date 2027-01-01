@@ -12,6 +12,8 @@ Development only: [Interval allocation, hourly cost reconstruction, local checkp
 
 ## Operator guides
 
+- [Offline billing history review (development)](docs/billing-history.md)
+
 - [Costs tab (development)](docs/billing-api.md#home-assistant-costs-tab-development)
 - [Invoicing tab (development)](docs/billing-api.md#home-assistant-invoicing-tab-development)
 - [Tariffs tab (development)](docs/billing-api.md#home-assistant-tariffs-tab-development)
