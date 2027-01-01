@@ -49,10 +49,31 @@ def calendar_totals(
 
 
 def rebuild_cost_hours(
-    store: BillingStore, zone: ZoneInfo, *, open_cycle: Cycle | None = None
+    store: BillingStore,
+    zone: ZoneInfo,
+    *,
+    open_cycle: Cycle | None = None,
+    through: date | None = None,
 ) -> tuple[CostHour, ...]:
     """Rebuild all registered cycles plus an optional provisional period."""
     cycles = store.cycles()
+    if through is not None:
+        if open_cycle is not None:
+            raise ValueError("conflicting_periods")
+        start = None
+        for cycle in cycles.values():
+            if cycle.start <= through:
+                start = cycle.end if cycle.end <= through else cycle.start
+        cycles = {k: c for k, c in cycles.items() if c.end <= through}
+        if (
+            start
+            and start < through
+            and any(
+                start < point.reading.measured.astimezone(zone).date() <= through
+                for point in Tracker(store.engine).points(*store.stream)
+            )
+        ):
+            open_cycle = Cycle(start, through)
     allocations: list[Allocation] = []
     for key, cycle in cycles.items():
         result = store.reconcile(key, zone)

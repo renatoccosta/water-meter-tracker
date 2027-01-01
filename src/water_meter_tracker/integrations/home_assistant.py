@@ -3,16 +3,22 @@
 import asyncio
 import json
 import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import simplejson
 from pydantic import BaseModel, ConfigDict, SecretStr
 from websockets.asyncio.client import ClientConnection, connect
 
+from ..billing_store import BillingStore
 from ..config import Settings
+from ..cost_checkpoints import confirm_cost, prepare_costs
 from ..domain import Hour
 from ..persistence import remember_hours
 from ..services import Tracker
@@ -64,6 +70,13 @@ class DirectConnection(connect):
         return exc
 
 
+@dataclass(frozen=True)
+class Sample:
+    start: datetime
+    state: Decimal | None
+    total: Decimal
+
+
 class Recorder:
     def __init__(self, socket: ClientConnection, statistic_id: str):
         self.socket = socket
@@ -87,7 +100,7 @@ class Recorder:
             raise RuntimeError("recorder_request_failed")
         return response["result"]
 
-    async def missing(self, hours: list[Hour]) -> list[Hour]:
+    async def missing(self, hours: list[Sample]) -> list[Sample]:
         data = await self.call(
             "recorder/statistics_during_period",
             statistic_ids=[self.statistic_id],
@@ -101,16 +114,10 @@ class Recorder:
             for row in data.get(self.statistic_id, [])
         }
         return [
-            h
-            for h in hours
-            if remote.get(int(h.start.timestamp()) * 1000)
-            != (
-                None if h.state_ml is None else Decimal(h.state_ml).scaleb(-6),
-                Decimal(h.total_ml).scaleb(-6),
-            )
+            h for h in hours if remote.get(int(h.start.timestamp()) * 1000) != (h.state, h.total)
         ]
 
-    async def sync(self, hours: list[Hour]) -> None:
+    async def sync(self, hours: list[Sample], *, cost: bool = False) -> None:
         missing = await self.missing(hours)
         if not missing:
             return
@@ -119,17 +126,17 @@ class Recorder:
             metadata={
                 "statistic_id": self.statistic_id,
                 "source": "water_meter_tracker",
-                "name": "Water consumption",
-                "unit_class": "volume",
-                "unit_of_measurement": "m³",
+                "name": "Water cost" if cost else "Water consumption",
+                "unit_class": None if cost else "volume",
+                "unit_of_measurement": "BRL" if cost else "m³",
                 "has_sum": True,
                 "mean_type": 0,
             },
             stats=[
                 {
                     "start": h.start.isoformat(),
-                    **({"state": Decimal(h.state_ml).scaleb(-6)} if h.state_ml is not None else {}),
-                    "sum": Decimal(h.total_ml).scaleb(-6),
+                    **({"state": h.state} if h.state is not None else {}),
+                    "sum": h.total,
                 }
                 for h in missing
             ],
@@ -141,10 +148,8 @@ class Recorder:
         raise RuntimeError("statistics_verification_failed")
 
 
-async def synchronize(tracker: Tracker, settings: Settings) -> datetime | None:
-    hours = await asyncio.to_thread(_snapshot, tracker, settings)
-    if not hours:
-        return None
+@asynccontextmanager
+async def connection(settings: Settings, statistic_id: str) -> AsyncGenerator[Recorder]:
     token = await asyncio.to_thread(access_token, settings)
     # websockets debug frames include the authentication message.
     logger = logging.getLogger(__name__ + ".transport")
@@ -152,12 +157,57 @@ async def synchronize(tracker: Tracker, settings: Settings) -> datetime | None:
     async with DirectConnection(
         settings.ha_url, proxy=None, open_timeout=8, close_timeout=2, logger=logger
     ) as socket:
-        recorder = Recorder(socket, settings.water_statistic_id)
+        recorder = Recorder(socket, statistic_id)
         if (await recorder.receive()).get("type") != "auth_required":
             raise RuntimeError("unexpected_handshake")
         await socket.send(json.dumps({"type": "auth", "access_token": token.get_secret_value()}))
         if (await recorder.receive()).get("type") != "auth_ok":
             raise PermissionError("authentication_failed")
+        yield recorder
+
+
+async def synchronize(tracker: Tracker, settings: Settings) -> datetime | None:
+    hours = await asyncio.to_thread(_snapshot, tracker, settings)
+    if not hours:
+        return None
+    async with connection(settings, settings.water_statistic_id) as recorder:
         for index in range(0, len(hours), 168):
-            await recorder.sync(hours[index : index + 168])
+            await recorder.sync(
+                [
+                    Sample(
+                        h.start,
+                        None if h.state_ml is None else Decimal(h.state_ml).scaleb(-6),
+                        Decimal(h.total_ml).scaleb(-6),
+                    )
+                    for h in hours[index : index + 168]
+                ]
+            )
     return hours[-1].start
+
+
+async def synchronize_costs(tracker: Tracker, settings: Settings) -> None:
+    if not settings.cost_enabled:
+        return
+    zone = ZoneInfo(settings.timezone)
+    store = BillingStore(tracker.engine, settings.unit, settings.channel)
+    pending = await asyncio.to_thread(
+        prepare_costs,
+        store,
+        settings.cost_statistic_id,
+        zone,
+        endpoint=settings.ha_url,
+        through=datetime.now(zone).date(),
+    )
+    if not pending:
+        return
+    async with connection(settings, settings.cost_statistic_id) as recorder:
+        for index in range(0, len(pending), 168):
+            batch = pending[index : index + 168]
+            samples: list[Sample] = []
+            for item in batch:
+                amount = Decimal(item.hour.total_cents).scaleb(-2)
+                samples.append(Sample(item.hour.start, amount, amount))
+            await recorder.sync(samples, cost=True)
+            for item in batch:
+                if not await asyncio.to_thread(confirm_cost, tracker.engine, item):
+                    raise RuntimeError("superseded_cost_revision")

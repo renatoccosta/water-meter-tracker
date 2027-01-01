@@ -199,3 +199,87 @@ def test_ha_secret_file(tmp_path: Path) -> None:
     with pytest.raises(ValidationError) as exc:
         access_token(settings)
     assert "synthetic-secret" not in str(exc.value)
+
+
+def test_cost_delivery(tmp_path: Path) -> None:
+    from water_meter_tracker.billing import Charge, CostSource, Cycle, Tariff, Tier
+    from water_meter_tracker.billing_store import BillingStore
+    from water_meter_tracker.integrations.home_assistant import synchronize_costs
+
+    with pytest.raises(ValidationError):
+        Settings(cost_enabled=True)
+    with pytest.raises(ValidationError):
+        Settings(
+            ha_enabled=True,
+            ha_url="ws://localhost",
+            unit="A",
+            ha_token=SecretStr("synthetic"),
+            cost_enabled=True,
+            cost_statistic_id="water_meter_tracker:dev_water",
+        )
+
+    async def exercise() -> None:
+        remote: dict[int, dict[str, Any]] = {}
+        writes: list[dict[str, Any]] = []
+        target = "water_meter_tracker:dev_water_cost"
+        connections = 0
+
+        async def handler(ws: ServerConnection) -> None:
+            nonlocal connections
+            connections += 1
+            await ws.send(json.dumps({"type": "auth_required"}))
+            assert json.loads(await ws.recv())["access_token"] == "synthetic"
+            await ws.send(json.dumps({"type": "auth_ok"}))
+            async for data in ws:
+                req = json.loads(data)
+                result: Any = None
+                if req["type"] == "recorder/import_statistics":
+                    writes.append(req)
+                    for row in req["stats"]:
+                        stamp = int(datetime.fromisoformat(row["start"]).timestamp()) * 1000
+                        remote[stamp] = {**row, "start": stamp}
+                    if len(writes) == 1:
+                        return
+                else:
+                    assert req["statistic_ids"] == [target]
+                    result = {target: list(remote.values())}
+                await ws.send(
+                    json.dumps(
+                        {"type": "result", "id": req["id"], "success": True, "result": result}
+                    )
+                )
+
+        async with serve(handler, "127.0.0.1", 0) as server:
+            port = server.sockets[0].getsockname()[1]
+            settings = Settings(
+                ha_enabled=True,
+                unit="A",
+                ha_token=SecretStr("synthetic"),
+                ha_url=f"ws://127.0.0.1:{port}/api/websocket",
+            )
+            engine = open_database(tmp_path / "cost.sqlite3")
+            store = BillingStore(engine, "A", "main")
+            tracker = Tracker(engine)
+            meter = tracker.install("A", "sample", T)
+            for i in range(3):
+                tracker.submit(Reading(meter.id, T + i * 24 * H, Decimal(i), Source.MANUAL))
+            store.add_tariff(Tariff("flat", T.date(), 100, (Tier(None, Decimal("1.23")),)))
+            key = store.add_cycle(Cycle(T.date(), (T + 24 * H).date()))
+            await synchronize_costs(tracker, settings)
+            assert connections == 0
+            settings.cost_enabled = True
+            with pytest.raises(ConnectionClosed):
+                await synchronize_costs(tracker, settings)
+            await synchronize_costs(tracker, settings)
+            await synchronize_costs(tracker, settings)
+            assert connections == 2 and len(writes) == 1
+            meta = writes[0]["metadata"]
+            assert meta["statistic_id"] == target and meta["unit_class"] is None
+            assert meta["unit_of_measurement"] == "BRL"
+            assert [str(r["sum"]) for r in remote.values()] == ["0.0", "2.23", "3.46"]
+            store.record(Charge(CostSource.INVOICE, "i", 1, 125, key))
+            await synchronize_costs(tracker, settings)
+            assert [str(r["state"]) for r in writes[-1]["stats"]] == ["1.25", "2.48"]
+            engine.dispose()
+
+    asyncio.run(exercise())

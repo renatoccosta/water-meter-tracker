@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     database_path: str = "data/water.sqlite3"
     api_token: SecretStr = SecretStr("")
     mqtt_prefix: str = "water_meter_tracker/dev/"
+    cost_enabled: bool = False
+    cost_statistic_id: str = "water_meter_tracker:dev_water_cost"
     water_statistic_id: str = "water_meter_tracker:dev_water"
     timezone: str = "UTC"
     unit: str = ""
@@ -44,6 +46,12 @@ class Settings(BaseSettings):
         if self.ha_enabled or self.mqtt_enabled or self.hidroluz_enabled:
             if not self.unit.strip() or not self.channel.strip():
                 raise ValueError("Select a unit and channel")
+        if self.cost_enabled and (
+            not self.ha_enabled
+            or self.cost_statistic_id == self.water_statistic_id
+            or not re.fullmatch(r"water_meter_tracker:[a-z0-9_]+", self.cost_statistic_id)
+        ):
+            raise ValueError("Invalid cost statistics configuration")
         if self.ha_enabled:
             url = urlsplit(self.ha_url)
             if (

@@ -1,6 +1,6 @@
 # ADR 0016 — Attribute individual water costs to consumption hours
 
-Status: Accepted (policy, stage 9.7.1). Export is not implemented or enabled.
+Status: Accepted (policy, stage 9.7.1). Development export is opt-in; production validation is pending.
 
 ## Context
 

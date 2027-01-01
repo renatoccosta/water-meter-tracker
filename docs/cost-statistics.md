@@ -1,7 +1,6 @@
 # External cost statistics — acceptance plan
 
-Stage 9.7.1 specifies [ADR 0016](decisions/0016-cost-statistics.md). Interval allocation and hourly reconstruction are implemented in development. Energy
-delivery and validation remain pending.
+Stage 9.7.1 specifies [ADR 0016](decisions/0016-cost-statistics.md). Interval allocation and hourly reconstruction are implemented in development. WebSocket delivery is opt-in; Energy chart validation remains pending.
 Use synthetic streams, disposable HA and authenticated public APIs only.
 
 ## 9.7.2 — Allocation
@@ -75,13 +74,31 @@ the corrected running total, even if their first acknowledgement was lost.
 Only call `confirm_cost` after verifying the remote hour. It accepts repeated
 confirmations but rejects superseded revisions. Serialize delivery per target;
 local revision checks cannot prevent out-of-order remote writes. [Tests](../tests/integration/test_cost_checkpoints.py)
-simulate confirmations, partial progress, restart and corrections. No transport
-or scheduler is enabled for costs.
+simulate confirmations, partial progress, restart and corrections. Delivery is disabled by default.
 
-## 9.7.5–9.7.7 — Delivery and isolated verification
+## 9.7.5 — WebSocket delivery (development only)
 
-- Fail a
-  batch mid-write, restart, retry and verify by reading back hourly changes
+In an isolated lab, enable HA with synthetic data and set
+`WMT_DEV_COST_ENABLED=true` in development Compose. Its default
+`WMT_DEV_COST_STATISTIC_ID` is `water_meter_tracker:dev_water_cost`.
+The application uses `WMT_COST_ENABLED` and `WMT_COST_STATISTIC_ID`;
+production Compose defaults to off and `water_meter_tracker:water_cost`.
+Use a dedicated, unused ID distinct from water. Do not enable in production.
+Reservations include the HA URL. Run one writer per destination.
+
+A separate task uses the HA credentials and sync interval. It rebuilds closed
+cycles and provisional increments through today in the configured timezone.
+A zero baseline one hour before the first cost allows the first change to
+be measured. Both state and sum are cumulative BRL, serialized as decimals.
+The client reads up to 168 pending samples per batch, imports only differences
+and verifies state and sum before confirming local revisions. A lost response
+therefore triggers readback, not unconditional replay. Already verified rows
+are not audited for independent remote edits. No Energy preferences are changed.
+See [synthetic WebSocket tests](../tests/integration/test_outputs.py).
+
+## 9.7.6–9.7.7 — Recovery and isolated verification
+
+- Fail a batch mid-write, restart, retry and verify by reading back hourly changes
   and daily sums. Neither replay nor a lost acknowledgement may duplicate costs.
 - Check moved and deleted hours, unresolved gaps, partial estimates, zero and
   fixed-only charges. Surface pending/error states without leaking financial

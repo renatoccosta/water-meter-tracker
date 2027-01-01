@@ -10,6 +10,8 @@ services:
       WMT_API_TOKEN: "${WMT_API_TOKEN:-}"
       WMT_MQTT_PREFIX: ${WMT_MQTT_PREFIX:-water_meter_tracker/}
       WMT_WATER_STATISTIC_ID: ${WMT_WATER_STATISTIC_ID:-water_meter_tracker:water}
+      WMT_COST_STATISTIC_ID: ${WMT_COST_STATISTIC_ID:-water_meter_tracker:water_cost}
+      WMT_COST_ENABLED: "${WMT_COST_ENABLED:-false}"
       WMT_TIMEZONE: ${WMT_TIMEZONE:-UTC}
       WMT_UNIT: "${WMT_UNIT:-}"
       WMT_CHANNEL: "${WMT_CHANNEL:-main}"

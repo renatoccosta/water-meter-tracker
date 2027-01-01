@@ -8,7 +8,7 @@ Stage 0 requires an isolated container and a credential-free GET /health returni
 - Detect duplicates, precision conflicts and inconsistent values. Report conflicts and retain source evidence. Reprocessing and synchronization must be idempotent.
 - Reconcile by measurement time. Given 74.224 m³ on Dec 27 and 76.800 m³ on Jan 5, a late Dec 30 observation of 75.000 m³ must split consumption into 0.776 and 1.800 m³, preserving 2.576 m³.
 - Produce rebuildable hourly statistics. Assign each delta to the hour of the ending measurement. Do not interpolate. Correct affected history after edits and recover from interrupted syncs.
-- Support fixed and tiered tariffs with effective dates, separate estimates from invoices and validate Energy dashboard support before exporting costs.
+- Support fixed and tiered tariffs with effective dates, separate estimates from invoices and validate Energy dashboard support before production cost export.
 - Preserve [provider amounts and individual invoices](billing.md) independently from calculated estimates. Keep common-area charges out of individual usage costs.
 - Import Hidroluz individual consumption charges from the same polling response, matching date and volume. Never persist allocation or portal totals.
 - Select one individual cost per matched cycle: reconciled invoice, then provider consumption charge, then estimate. Never add allocation or enable parallel HA pricing. See [ADR 0014](decisions/0014-billing.md).

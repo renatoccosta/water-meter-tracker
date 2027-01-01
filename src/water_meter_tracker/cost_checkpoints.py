@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import Engine
@@ -21,16 +21,24 @@ class PendingCost:
 
 
 def prepare_costs(
-    store: BillingStore, target: str, zone: ZoneInfo, *, open_cycle: Cycle | None = None
+    store: BillingStore,
+    target: str,
+    zone: ZoneInfo,
+    *,
+    open_cycle: Cycle | None = None,
+    endpoint: str = "",
+    through: date | None = None,
 ) -> tuple[PendingCost, ...]:
     """Serialize the rebuild with evidence changes; only return committed work."""
     if not re.fullmatch(r"water_meter_tracker:[a-z0-9_]+", target):
         raise ValueError("invalid_cost_target")
+    if endpoint:
+        target = endpoint + "|" + target
     with store.engine.begin() as db:
         db.exec_driver_sql("PRAGMA foreign_keys=ON")
         db.exec_driver_sql("BEGIN IMMEDIATE")
         reserve_target(db, target, *store.stream, "cost")
-        hours = rebuild_cost_hours(store, zone, open_cycle=open_cycle)
+        hours = rebuild_cost_hours(store, zone, open_cycle=open_cycle, through=through)
         # Even an unacknowledged hour might already exist remotely. Retain
         # removed hours with zero change and the corrected running sum.
         deltas = {
@@ -38,6 +46,9 @@ def prepare_costs(
             for row in db.exec_driver_sql("SELECT start FROM cost_hours WHERE target=?", (target,))
         }
         deltas.update((h.start.isoformat(), h.delta_cents) for h in hours)
+        if endpoint and hours:
+            # HA computes the first change relative to a preceding sample.
+            deltas.setdefault((hours[0].start - timedelta(hours=1)).isoformat(), 0)
         total = 0
         rows: list[tuple[str, str, int, int]] = []
         for start, delta in sorted(deltas.items()):
